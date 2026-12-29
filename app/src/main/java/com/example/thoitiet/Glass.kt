@@ -13,6 +13,8 @@ import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.view.View
 import android.view.ViewGroup
@@ -66,8 +68,16 @@ object Glass {
     fun card(view: View, style: UiStyle) {
         if (liquid(view.context) && style != UiStyle.NORMAL) {
             glass(view, if (style == UiStyle.FROST) Kind.FROST else Kind.CLEAR)
-        } else {
+        } else if (picture == null) {
             view.setBackgroundResource(style.card)
+        } else {
+            // Khong lam nhoe duoc hinh nen thi phu toi de chu noi ro tren hinh
+            val density = view.resources.displayMetrics.density
+            val shade = GradientDrawable().apply {
+                setColor(0x73101828)
+                cornerRadius = 28 * density
+            }
+            view.background = LayerDrawable(arrayOf(shade, view.context.getDrawable(style.card)))
         }
     }
 
@@ -155,10 +165,8 @@ class GlassDrawable(
     private var drawnX = Int.MIN_VALUE
     private var drawnY = Int.MIN_VALUE
     private val matrix = Matrix()
-    private var input: Bitmap? = null
-    private var inputShader: BitmapShader? = null
-    private var inputWidth = 0f
-    private var inputHeight = 0f
+    private val sharp = Input("photo")
+    private val blurred = Input("blurred")
 
     fun moved(): Boolean {
         host.getLocationInWindow(location)
@@ -187,30 +195,35 @@ class GlassDrawable(
         for (index in COLORS.indices) shader.setColorUniform(COLORS[index], palette[index])
         val picture = Glass.picture
         shader.setFloatUniform("usePhoto", if (picture == null) 0f else 1f)
-        // Kinh mo nhin qua ban da lam nhoe; shader luon can co anh dau vao
-        val bitmap = when {
-            picture == null -> empty
-            kind == Glass.Kind.FROST -> picture.soft
-            else -> picture.sharp
-        }
-        useInput(bitmap, window.width.toFloat(), window.height.toFloat())
+        // Shader luon can co anh dau vao, ke ca khi khong dung hinh nen
+        val fullWidth = window.width.toFloat()
+        val fullHeight = window.height.toFloat()
+        sharp.use(picture?.sharp ?: empty, fullWidth, fullHeight)
+        blurred.use(if (kind == Glass.Kind.BACKDROP) empty else picture?.soft ?: empty, fullWidth, fullHeight)
         canvas.drawRoundRect(0f, 0f, width, height, radius, radius, paint)
     }
 
-    // Chi dung lai shader anh khi doi anh hoac doi kich thuoc cua so
-    private fun useInput(bitmap: Bitmap, width: Float, height: Float) {
-        var source = inputShader
-        if (source == null || bitmap !== input) {
-            source = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            source.filterMode = BitmapShader.FILTER_MODE_LINEAR
-            inputShader = source
-            input = bitmap
-        } else if (width == inputWidth && height == inputHeight) return
-        inputWidth = width
-        inputHeight = height
-        source.setLocalMatrix(Wallpaper.cover(bitmap, width, height, matrix))
-        // RuntimeShader chup lai shader con luc gan, doi ma tran thi phai gan lai
-        shader.setInputShader("photo", source)
+    /** Mot anh dau vao cua shader. Chi dung lai khi doi anh hoac doi kich thuoc cua so. */
+    private inner class Input(private val name: String) {
+        private var bitmap: Bitmap? = null
+        private var source: BitmapShader? = null
+        private var width = 0f
+        private var height = 0f
+
+        fun use(image: Bitmap, newWidth: Float, newHeight: Float) {
+            var current = source
+            if (current == null || image !== bitmap) {
+                current = BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                current.filterMode = BitmapShader.FILTER_MODE_LINEAR
+                source = current
+                bitmap = image
+            } else if (newWidth == width && newHeight == height) return
+            width = newWidth
+            height = newHeight
+            current.setLocalMatrix(Wallpaper.cover(image, newWidth, newHeight, matrix))
+            // RuntimeShader chup lai shader con luc gan, doi ma tran thi phai gan lai
+            shader.setInputShader(name, current)
+        }
     }
 
     override fun setAlpha(alpha: Int) {
@@ -239,6 +252,7 @@ class GlassDrawable(
             uniform float raised;
             uniform float usePhoto;
             uniform shader photo;
+            uniform shader blurred;
             layout(color) uniform half4 top;
             layout(color) uniform half4 middle;
             layout(color) uniform half4 bottom;
@@ -269,13 +283,13 @@ class GlassDrawable(
             }
 
             // Nen nhin qua kinh: anh nguoi dung chon, hoac cac khoi mau
-            half3 back(float2 p, float soft) {
-                if (usePhoto > 0.5) return photo.eval(p).rgb;
+            half3 back(float2 p, float soft, float haze) {
+                if (usePhoto > 0.5) return mix(photo.eval(p).rgb, blurred.eval(p).rgb, half(haze));
                 return scene(p, soft);
             }
 
             half4 main(float2 p) {
-                if (glass < 0.5) return half4(back(p + origin, 36.0 * density), 1.0);
+                if (glass < 0.5) return half4(back(p + origin, 36.0 * density, 0.0), 1.0);
 
                 float2 half_ = size * 0.5;
                 float2 from = p - half_;
@@ -292,13 +306,15 @@ class GlassDrawable(
                 float2 at = origin + half_ + from * 0.95;
                 float soft = mix(30.0, 80.0, frost) * density;
                 float2 shift = n * bend;
+                // Giua tam kinh nhoe di de chu khong lan vao hinh, sat mep van trong
+                float haze = max(frost, 0.88 * (1.0 - smoothstep(0.35, 1.0, edge)));
                 half3 c = half3(
-                    back(at + shift * 1.07, soft).r,
-                    back(at + shift, soft).g,
-                    back(at + shift * 0.93, soft).b);
+                    back(at + shift * 1.07, soft, haze).r,
+                    back(at + shift, soft, haze).g,
+                    back(at + shift * 0.93, soft, haze).b);
 
                 // Than kinh: lam toi nen cho chu trang noi ro, kinh mo phu them mot lop sua
-                c *= half(mix(0.76, 0.82, frost));
+                c *= half(mix(0.76, 0.82, frost) - usePhoto * 0.10);
                 c = mix(c, half3(1.0), half(mix(0.03, 0.10, frost) + raised * 0.14));
                 // Phan sang: vien manh, ruc o hai phia doi dien nguon sang
                 float facing = dot(n, normalize(float2(-0.55, -0.83)));

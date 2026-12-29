@@ -202,8 +202,8 @@ class MainActivity : ComponentActivity() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(4), 0, dp(4), 0)
-                addView(image, LinearLayout.LayoutParams(dp(68), dp(96)))
-                addView(name, LinearLayout.LayoutParams(dp(68), LinearLayout.LayoutParams.WRAP_CONTENT))
+                addView(image, LinearLayout.LayoutParams(dp(76), dp(136)))
+                addView(name, LinearLayout.LayoutParams(dp(76), LinearLayout.LayoutParams.WRAP_CONTENT))
                 isSelected = key == selected
                 setOnClickListener { click() }
             }
@@ -510,18 +510,18 @@ class MainActivity : ComponentActivity() {
         val before = findViewById<TextView>(R.id.remindDays)
         fun beforeLabel() {
             val days = repository.remindDays
-            before.text = "Nhắc trước ngày cần nhớ  ·  " + (if (days == 0) "không" else "$days ngày") + " ›"
+            before.text = (if (days == 0) "Không" else "$days ngày") + " ›"
         }
         beforeLabel()
-        before.setOnClickListener {
+        findViewById<View>(R.id.remindDaysRow).setOnClickListener {
             val picker = NumberPicker(this).apply {
                 minValue = 0
                 maxValue = 30
                 value = repository.remindDays
-            }
+            }.readable()
             AlertDialog.Builder(this)
                 .setTitle("Nhắc trước mấy ngày? (0 = không)")
-                .setView(picker)
+                .setView(pickerRow(this, picker))
                 .setPositiveButton("Lưu") { _, _ ->
                     picker.clearFocus() // nhan ca so vua go tay
                     repository.remindDays = picker.value
@@ -537,10 +537,10 @@ class MainActivity : ComponentActivity() {
         val time = findViewById<TextView>(R.id.notifyTime)
         fun label() {
             val minutes = repository.notifyMinutes
-            time.text = "Giờ gửi thông báo  ·  %02d:%02d ›".format(minutes / 60, minutes % 60)
+            time.text = "%02d:%02d ›".format(minutes / 60, minutes % 60)
         }
         label()
-        time.setOnClickListener {
+        findViewById<View>(R.id.notifyTimeRow).setOnClickListener {
             val minutes = repository.notifyMinutes
             val dialog = TimePickerDialog(this, { _, hour, minute ->
                 repository.notifyMinutes = hour * 60 + minute
@@ -559,7 +559,7 @@ class MainActivity : ComponentActivity() {
     private fun choosePlace() {
         val saved = places.all()
         val names = listOf("📍 Vị trí hiện tại") + saved.map { it.name } +
-            "➕ Thêm địa điểm" + if (place != null) listOf("🗑 Xóa địa điểm đang xem") else emptyList()
+            "＋  Thêm địa điểm" + if (place != null) listOf("✕  Xóa địa điểm đang xem") else emptyList()
         AlertDialog.Builder(this)
             .setTitle("Xem thời tiết tại")
             .setItems(names.toTypedArray()) { _, index ->
@@ -904,7 +904,7 @@ class MainActivity : ComponentActivity() {
             R.id.calMajor -> color.takeIf { it != 0 } ?: Wallpaper.holidayColor(this)
             else -> color.takeIf { it != 0 } ?: Wallpaper.festivalColor(this)
         }
-        row.text = if (color == 0) "$name  ·  mặc định" else name
+        row.text = if (color == 0) name else "$name  ·  đã đổi"
         row.setCompoundDrawablesRelativeWithIntrinsicBounds(
             null, null, ColorDot(shown, false, 36 * resources.displayMetrics.density), null
         )

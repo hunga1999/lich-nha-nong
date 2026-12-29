@@ -78,7 +78,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             displayedValues = Array(max) { "$label ${it + 1}" }
             minValue = 1
             maxValue = max
-        }
+        }.readable()
         val day = picker("Ngày", 31)
         val month = picker("Tháng", 12)
         val density = context.resources.displayMetrics.density
@@ -141,11 +141,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             month.value = editing.month
             showNote()
         }
-        val pickers = LinearLayout(context).apply {
-            gravity = android.view.Gravity.CENTER
-            addView(day)
-            addView(month)
-        }
+        val pickers = pickerRow(context, day, month)
         // Goi y bam nhanh: dien san ten, chon lich va kieu lap; van sua lai duoc
         val presets = listOf(
             Preset("Giỗ", "Giỗ ", solar = false, yearly = true),
@@ -264,14 +260,10 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             maxValue = max
             displayedValues = Array(max - min + 1) { label(min + it) }
             value = current
-        }
+        }.readable()
         val monthPicker = picker(1, 12, month.get(Calendar.MONTH) + 1) { "Tháng $it" }
         val yearPicker = picker(1900, 2100, month.get(Calendar.YEAR)) { "Năm $it" }
-        val content = LinearLayout(context).apply {
-            gravity = android.view.Gravity.CENTER
-            addView(monthPicker)
-            addView(yearPicker)
-        }
+        val content = pickerRow(context, monthPicker, yearPicker)
         AlertDialog.Builder(context)
             .setTitle("Chọn tháng, năm")
             .setView(content)
