@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lịch Nhà Nông</string>
-    <string name="widget_empty">Mở app để cấp quyền vị trí</string>
+    <string name="widget_empty">Mở app để cập nhật thời tiết</string>
     <string name="widget_description">Giờ, ngày và thời tiết tại vị trí của bạn</string>
     <string name="need_location">Cần quyền vị trí để xem thời tiết nơi bạn đang ở. Bấm Làm mới để cấp quyền.</string>
     <string name="background_title">Cập nhật khi đóng app</string>

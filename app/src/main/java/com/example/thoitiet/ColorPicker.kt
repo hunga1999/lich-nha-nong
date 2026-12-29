@@ -10,8 +10,6 @@ import android.graphics.PixelFormat
 import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -21,7 +19,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import kotlin.math.roundToInt
 
@@ -86,7 +83,7 @@ class ColorDot(private val color: Int?, private val selected: Boolean, size: Flo
 /** Do mo thap nhat: mo hon nua thi chu gan nhu bien mat, ca chu trong man cai dat. */
 private const val MIN_ALPHA = 64
 
-/** Bang chon mau: vong mau, mau co san de bam nhanh, bon thanh ARGB co dai mau va o nhap ma mau. */
+/** Bang chon mau: mau co san de bam nhanh; phan them co vong mau va o nhap ma mau. */
 fun Activity.pickColor(title: String, initial: Int, onDefault: (() -> Unit)?, onPick: (Int) -> Unit) {
     val density = resources.displayMetrics.density
     fun dp(value: Int) = (value * density).roundToInt()
@@ -106,8 +103,9 @@ fun Activity.pickColor(title: String, initial: Int, onDefault: (() -> Unit)?, on
         setTextColor(Color.WHITE)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
             InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        filters = arrayOf<InputFilter>(InputFilter.LengthFilter(9))
-        contentDescription = "Mã màu ARGB"
+        filters = arrayOf<InputFilter>(InputFilter.LengthFilter(7))
+        contentDescription = "Mã màu"
+        hint = "Nhập mã màu, ví dụ #FFE082"
     }
     val wheel = ColorWheel(this).apply { contentDescription = "Vòng chọn màu" }
     val content = LinearLayout(this).apply {
@@ -123,7 +121,7 @@ fun Activity.pickColor(title: String, initial: Int, onDefault: (() -> Unit)?, on
             setPadding(0, dp(4), 0, dp(8))
         })
     }
-    // Vong mau, thanh keo va ma mau chi hien khi can, de nguoi moi khong bi roi
+    // Vong mau va ma mau chi hien khi can, de nguoi moi khong bi roi
     val advanced = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         visibility = View.GONE
@@ -131,30 +129,17 @@ fun Activity.pickColor(title: String, initial: Int, onDefault: (() -> Unit)?, on
     }
     val swatchViews = mutableListOf<Pair<View, Int>>()
 
-    val names = listOf("A", "R", "G", "B")
-    val tracks = List(4) { GradientDrawable().apply { orientation = GradientDrawable.Orientation.LEFT_RIGHT } }
-    val bars = mutableListOf<SeekBar>()
-    val values = mutableListOf<TextView>()
     var syncing = false
 
-    /** Dua mau dang pha ra chu xem truoc, ma mau, so va dai mau tren tung thanh. */
+    /** Dua mau dang pha ra chu xem truoc, vong mau, ma mau va cac o mau. */
     fun refresh(typing: Boolean = false) {
         syncing = true
         preview.setTextColor(current())
         wheel.setColor(current())
-        if (!typing) hex.setText(String.format("#%08X", current()))
-        tracks.forEachIndexed { part, track ->
-            val low = argb.copyOf().also { it[part] = if (part == 0) MIN_ALPHA else 0 }
-            val high = argb.copyOf().also { it[part] = 255 }
-            // Thanh mau luon ve dac de con thay duong mau khi A thap
-            fun color(v: IntArray) = Color.argb(if (part == 0) v[0] else 255, v[1], v[2], v[3])
-            track.colors = intArrayOf(color(low), color(high))
-        }
+        if (!typing) hex.setText(String.format("#%06X", current() and 0xFFFFFF))
         swatchViews.forEach { (view, color) ->
             view.background = ColorDot(color, color and 0xFFFFFF == current() and 0xFFFFFF, 52 * density)
         }
-        bars.forEachIndexed { part, bar -> bar.progress = argb[part] - if (part == 0) MIN_ALPHA else 0 }
-        values.forEachIndexed { part, value -> value.text = argb[part].toString() }
         syncing = false
     }
 
@@ -174,7 +159,7 @@ fun Activity.pickColor(title: String, initial: Int, onDefault: (() -> Unit)?, on
                 val dot = View(context).apply {
                     contentDescription = colorNames[index]
                     setOnClickListener {
-                        // Giu nguyen do mo dang chon
+                        argb[0] = 255
                         argb[1] = Color.red(color)
                         argb[2] = Color.green(color)
                         argb[3] = Color.blue(color)
@@ -200,63 +185,18 @@ fun Activity.pickColor(title: String, initial: Int, onDefault: (() -> Unit)?, on
     })
     content.addView(advanced)
 
-    names.forEachIndexed { part, name ->
-        fun label(width: Int) = TextView(this).apply {
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            minWidth = dp(width)
-        }
-        val bar = SeekBar(this).apply {
-            // Thanh A bat dau tu muc toi thieu nen vi tri keo tinh tu do
-            max = 255 - if (part == 0) MIN_ALPHA else 0
-            contentDescription = name
-            splitTrack = false
-            progressTintList = null
-            thumbTintList = null
-            progressDrawable = LayerDrawable(arrayOf<Drawable>(tracks[part].apply { cornerRadius = 8 * density })).apply {
-                setLayerHeight(0, dp(14))
-                setLayerGravity(0, Gravity.CENTER_VERTICAL)
-            }
-            thumb = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.WHITE)
-                setStroke(dp(2), 0x66000000)
-                setSize(dp(24), dp(24))
-            }
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                    if (!fromUser) return
-                    argb[part] = value + if (part == 0) MIN_ALPHA else 0
-                    refresh()
-                }
-
-                override fun onStartTrackingTouch(bar: SeekBar) = Unit
-                override fun onStopTrackingTouch(bar: SeekBar) = Unit
-            })
-        }
-        val value = label(34)
-        bars += bar
-        values += value
-        advanced.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(label(16).apply { text = name })
-            addView(bar, LinearLayout.LayoutParams(0, dp(40), 1f))
-            addView(value)
-        })
-    }
     hex.addTextChangedListener(object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) = Unit
         override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) = Unit
 
         override fun afterTextChanged(text: Editable) {
             if (syncing) return
-            // Nhan ma RRGGBB hoac AARRGGBB, chua go du thi cho
+            // Ma mau 6 ky tu, chua go du thi cho
             val code = text.toString().removePrefix("#")
             val number = code.toLongOrNull(16) ?: return
-            if (code.length != 6 && code.length != 8) return
+            if (code.length != 6) return
             val color = number.toInt()
-            argb[0] = if (code.length == 6) argb[0] else Color.alpha(color).coerceAtLeast(MIN_ALPHA)
+            argb[0] = 255
             argb[1] = Color.red(color)
             argb[2] = Color.green(color)
             argb[3] = Color.blue(color)
@@ -265,6 +205,7 @@ fun Activity.pickColor(title: String, initial: Int, onDefault: (() -> Unit)?, on
     })
     advanced.addView(hex)
     wheel.onPick = { color ->
+        argb[0] = 255
         argb[1] = Color.red(color)
         argb[2] = Color.green(color)
         argb[3] = Color.blue(color)

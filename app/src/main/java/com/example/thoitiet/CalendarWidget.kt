@@ -31,6 +31,8 @@ class CalendarWidget : AppWidgetProvider() {
     override fun onDeleted(context: Context, ids: IntArray) = WeatherWidget.updateAll(context)
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        // Khoi dong lai may lam mat hen gio: xem do tu lau thi ve hom nay
+        if (System.currentTimeMillis() - prefs(context).getLong("touchedAt", 0) >= BROWSE_TIME) setOffset(context, 0)
         // Widget thoi tiet an dong am lich khi co widget nay
         WeatherWidget.updateAll(context)
         ids.forEach { manager.updateAppWidget(it, render(context, manager, it)) }
@@ -42,7 +44,13 @@ class CalendarWidget : AppWidgetProvider() {
         context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle
     ) = manager.updateAppWidget(id, render(context, manager, id))
 
+    // Ve widget ton thoi gian (anh nen, am lich) nen lam o luong nen, lan luot tung viec
     override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        WidgetThread.receive(pending) { handle(context, intent) }
+    }
+
+    private fun handle(context: Context, intent: Intent) {
         when (intent.action) {
             // Bam vao mot ngay: xem nhanh, bam lai ngay do thi ve hom nay
             ACTION_DAY -> intent.data?.lastPathSegment?.let {
@@ -69,6 +77,7 @@ class CalendarWidget : AppWidgetProvider() {
             }
             else -> return super.onReceive(context, intent)
         }
+        if (intent.action in BROWSING) returnToTodayLater(context)
         updateAll(context)
     }
 
@@ -88,6 +97,19 @@ class CalendarWidget : AppWidgetProvider() {
         private val WEEKS = intArrayOf(R.id.week0, R.id.week1, R.id.week2, R.id.week3, R.id.week4, R.id.week5)
         private val EVENT = Color.parseColor("#FFAB91")
         private val GOLD = Color.parseColor("#FFE082")
+        private val BROWSING = setOf(
+            ACTION_DAY, ACTION_PICKER, ACTION_YEAR_PREVIOUS, ACTION_YEAR_NEXT, ACTION_MONTH, ACTION_PREVIOUS, ACTION_NEXT
+        )
+        private const val BROWSE_TIME = 5 * 60_000L
+
+        /** Xem ngay hay thang khac chi la tam: vai phut sau lan bam cuoi thi widget tu ve hom nay. */
+        private fun returnToTodayLater(context: Context) {
+            val now = System.currentTimeMillis()
+            prefs(context).edit { putLong("touchedAt", now) }
+            // Cung PendingIntent nen moi lan bam la hen lai tu dau
+            context.getSystemService(AlarmManager::class.java)
+                .setWindow(AlarmManager.RTC, now + BROWSE_TIME, 60_000, broadcast(context, ACTION_TODAY))
+        }
 
         private fun prefs(context: Context) = context.getSharedPreferences("calendar_widget", Context.MODE_PRIVATE)
 
@@ -186,17 +208,25 @@ class CalendarWidget : AppWidgetProvider() {
         }
 
         fun updateAll(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, CalendarWidget::class.java))
-            ids.forEach { manager.updateAppWidget(it, render(context, manager, it)) }
+            val app = context.applicationContext
+            WidgetThread.run {
+                val manager = AppWidgetManager.getInstance(app)
+                val ids = manager.getAppWidgetIds(ComponentName(app, CalendarWidget::class.java))
+                ids.forEach { manager.updateAppWidget(it, render(app, manager, it)) }
+            }
         }
 
-        /** Widget thap (duoi khoang 3 o) thi chi hien mot tuan va loi nhac. */
-        private fun isCompact(manager: AppWidgetManager, id: Int) =
-            manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) in 1..259
+        /** Widget thap (duoi khoang 3 o) thi chi hien mot tuan va loi nhac. Chu he thong to thi can cao hon. */
+        private fun isCompact(context: Context, manager: AppWidgetManager, id: Int): Boolean {
+            // Lay co chu cua he thong: launcher khong theo co chu rieng cua app
+            val scale = maxOf(1f, context.applicationContext.resources.configuration.fontScale)
+            val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+            // Khoang mot nua chieu cao la chu, phan do gian theo co chu
+            return height > 0 && height < 130 + 130 * scale
+        }
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
-            val compact = isCompact(manager, id)
+            val compact = isCompact(context, manager, id)
             val views = RemoteViews(context.packageName, R.layout.widget_calendar)
             val repository = WeatherRepository(context)
             val weather = repository.cached()

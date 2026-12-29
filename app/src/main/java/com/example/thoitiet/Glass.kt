@@ -1,11 +1,15 @@
 package com.example.thoitiet
 
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
@@ -17,7 +21,8 @@ import androidx.annotation.RequiresApi
 
 /**
  * Kinh long ve bang shader (Android 13+): nen la cac khoi mau tinh bang cong thuc, moi tam kinh lay lai
- * dung nen do roi be cong o mep, tach mau nhe va phan sang o vien. May cu hon dung drawable nhu truoc.
+ * dung nen do roi be cong o mep, tach mau nhe va phan sang o vien. May cu hon va may it RAM dung drawable
+ * nhu truoc.
  */
 object Glass {
     val supported = Build.VERSION.SDK_INT >= 33
@@ -28,23 +33,39 @@ object Glass {
     var picture: Wallpaper.Picture? = null
         private set
 
+    private var lowMemory: Boolean? = null
+
+    /** May yeu (Android Go hoac tu 3 GB RAM tro xuong) khong ve noi shader tren tung tam. */
+    private fun liquid(context: Context): Boolean {
+        if (!supported) return false
+        val low = lowMemory ?: run {
+            val manager = context.getSystemService(ActivityManager::class.java)
+            val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+            (manager.isLowRamDevice || memory.totalMem <= 3L shl 30).also { lowMemory = it }
+        }
+        return !low
+    }
+
     /** Nen man hinh. */
     fun backdrop(root: View, code: Int, isDay: Boolean, style: UiStyle) {
         picture = Wallpaper.current(root.context)
-        if (supported && style != UiStyle.NORMAL) {
+        if (liquid(root.context) && style != UiStyle.NORMAL) {
             palette = palette(code, isDay)
-            root.background = GlassDrawable(root, palette, Kind.BACKDROP)
+            glass(root, Kind.BACKDROP)
             invalidate(root)
         } else {
             val image = picture
-            if (image != null) root.background = PictureDrawable(image.sharp)
-            else root.setBackgroundResource(WeatherCodes.background(code, isDay, style))
+            if (image == null) root.setBackgroundResource(WeatherCodes.background(code, isDay, style))
+            // Ve lai man hinh nhieu lan voi cung mot anh thi giu nguyen nen cu
+            else if ((root.background as? PictureDrawable)?.bitmap !== image.sharp) {
+                root.background = PictureDrawable(image.sharp)
+            }
         }
     }
 
     fun card(view: View, style: UiStyle) {
-        if (supported && style != UiStyle.NORMAL) {
-            view.background = GlassDrawable(view, palette, if (style == UiStyle.FROST) Kind.FROST else Kind.CLEAR)
+        if (liquid(view.context) && style != UiStyle.NORMAL) {
+            glass(view, if (style == UiStyle.FROST) Kind.FROST else Kind.CLEAR)
         } else {
             view.setBackgroundResource(style.card)
         }
@@ -52,18 +73,28 @@ object Glass {
 
     /** Nut dang duoc chon: tam kinh sang hon. */
     fun pill(view: View, style: UiStyle) {
-        if (supported && style != UiStyle.NORMAL) {
-            view.background = GlassDrawable(
-                view, palette, if (style == UiStyle.FROST) Kind.FROST else Kind.CLEAR, raised = true
-            )
+        if (liquid(view.context) && style != UiStyle.NORMAL) {
+            glass(view, if (style == UiStyle.FROST) Kind.FROST else Kind.CLEAR, raised = true)
         } else {
             view.setBackgroundResource(style.pill)
         }
     }
 
+    // Tam kinh cung kieu thi dung lai, khoi bien dich lai shader
+    private fun glass(view: View, kind: Kind, raised: Boolean = false) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val old = view.background as? GlassDrawable
+        if (old != null && old.kind == kind && old.raised == raised) {
+            old.palette = palette
+            old.invalidateSelf()
+        } else {
+            view.background = GlassDrawable(view, palette, kind, raised)
+        }
+    }
+
     /** Cuon hoac truot lam tam kinh doi cho thi ve lai de phan nen nhin xuyen qua khop vi tri moi. */
     fun follow(root: View) {
-        if (!supported) return
+        if (!liquid(root.context)) return
         root.viewTreeObserver.addOnPreDrawListener(ViewTreeObserver.OnPreDrawListener {
             sync(root)
             true
@@ -73,13 +104,17 @@ object Glass {
     /** Dang truot tab: giu nguyen hinh da ve cua cac tam kinh, khoi ve lai tung khung hinh. */
     var paused = false
 
+    private val visible = Rect()
+
     private fun sync(view: View) {
-        if (paused) return
+        // Nhanh dang an (tab khac) thi bo qua ca cum; khi hien lai se duoc xet o khung hinh do
+        if (paused || view.visibility != View.VISIBLE) return
         val glass = view.background
-        if (Build.VERSION.SDK_INT >= 33 && glass is GlassDrawable && view.isShown && glass.moved()) {
-            glass.invalidateSelf()
-        }
-        if (view is ViewGroup) (0 until view.childCount).forEach { sync(view.getChildAt(it)) }
+        // Tam nam ngoai man hinh chua can ve lai; cuon vao thi vi tri van khac lan ve truoc nen se duoc ve
+        if (Build.VERSION.SDK_INT >= 33 && glass is GlassDrawable &&
+            view.getLocalVisibleRect(visible) && glass.moved()
+        ) glass.invalidateSelf()
+        if (view is ViewGroup) for (index in 0 until view.childCount) sync(view.getChildAt(index))
     }
 
     // Doi nen thi moi tam kinh phai doi mau theo
@@ -111,15 +146,19 @@ object Glass {
 class GlassDrawable(
     private val host: View,
     var palette: IntArray,
-    private val kind: Glass.Kind,
-    private val raised: Boolean = false,
+    val kind: Glass.Kind,
+    val raised: Boolean = false,
 ) : Drawable() {
     private val shader = RuntimeShader(SHADER)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.shader = shader }
     private val location = IntArray(2)
     private var drawnX = Int.MIN_VALUE
     private var drawnY = Int.MIN_VALUE
-    private val empty = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+    private val matrix = Matrix()
+    private var input: Bitmap? = null
+    private var inputShader: BitmapShader? = null
+    private var inputWidth = 0f
+    private var inputHeight = 0f
 
     fun moved(): Boolean {
         host.getLocationInWindow(location)
@@ -145,7 +184,7 @@ class GlassDrawable(
         shader.setFloatUniform("glass", if (kind == Glass.Kind.BACKDROP) 0f else 1f)
         shader.setFloatUniform("frost", if (kind == Glass.Kind.FROST) 1f else 0f)
         shader.setFloatUniform("raised", if (raised) 1f else 0f)
-        COLORS.forEachIndexed { index, name -> shader.setColorUniform(name, palette[index]) }
+        for (index in COLORS.indices) shader.setColorUniform(COLORS[index], palette[index])
         val picture = Glass.picture
         shader.setFloatUniform("usePhoto", if (picture == null) 0f else 1f)
         // Kinh mo nhin qua ban da lam nhoe; shader luon can co anh dau vao
@@ -154,11 +193,24 @@ class GlassDrawable(
             kind == Glass.Kind.FROST -> picture.soft
             else -> picture.sharp
         }
-        shader.setInputShader("photo", BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-            filterMode = BitmapShader.FILTER_MODE_LINEAR
-            setLocalMatrix(Wallpaper.cover(bitmap, window.width.toFloat(), window.height.toFloat()))
-        })
+        useInput(bitmap, window.width.toFloat(), window.height.toFloat())
         canvas.drawRoundRect(0f, 0f, width, height, radius, radius, paint)
+    }
+
+    // Chi dung lai shader anh khi doi anh hoac doi kich thuoc cua so
+    private fun useInput(bitmap: Bitmap, width: Float, height: Float) {
+        var source = inputShader
+        if (source == null || bitmap !== input) {
+            source = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            source.filterMode = BitmapShader.FILTER_MODE_LINEAR
+            inputShader = source
+            input = bitmap
+        } else if (width == inputWidth && height == inputHeight) return
+        inputWidth = width
+        inputHeight = height
+        source.setLocalMatrix(Wallpaper.cover(bitmap, width, height, matrix))
+        // RuntimeShader chup lai shader con luc gan, doi ma tran thi phai gan lai
+        shader.setInputShader("photo", source)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -174,6 +226,7 @@ class GlassDrawable(
 
     private companion object {
         val COLORS = arrayOf("top", "middle", "bottom", "orbA", "orbB", "orbC", "orbD")
+        val empty: Bitmap by lazy { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888) }
 
         const val SHADER = """
             uniform float2 window;

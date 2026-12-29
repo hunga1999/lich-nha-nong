@@ -22,7 +22,11 @@ class WeatherWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // Chua co quyen chay nen thi dung vi tri da luu lan mo app gan nhat
         val position = LocationHelper.current(applicationContext)?.let { it.latitude to it.longitude }
             ?: repository.savedLocation()
-            ?: return Result.failure()
+        if (position == null) {
+            // Chua co vi tri van nhac duoc ngay am
+            Notifier.run(applicationContext)
+            return Result.failure()
+        }
 
         return try {
             withContext(Dispatchers.IO) { repository.fetch(position.first, position.second) }
@@ -31,7 +35,7 @@ class WeatherWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             Notifier.run(applicationContext)
             Result.success()
         } catch (e: Exception) {
-            // Mat mang van nhac duoc ngay am va ban tin tu du lieu da luu
+            // Mat mang van nhac duoc ngay am; ban tin chi gui khi du lieu da luu con moi
             Notifier.run(applicationContext)
             if (runAttemptCount < 3) Result.retry() else Result.failure()
         }

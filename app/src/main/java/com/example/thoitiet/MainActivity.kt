@@ -7,6 +7,7 @@ import android.graphics.Shader
 import android.graphics.LinearGradient
 import android.content.res.Configuration
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.Manifest
 import android.app.AlertDialog
@@ -36,6 +37,7 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.provider.Settings
 import android.view.View
+import android.view.WindowManager
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.Button
@@ -46,9 +48,12 @@ import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.work.WorkInfo
@@ -67,24 +72,39 @@ class MainActivity : ComponentActivity() {
 
     /** null = vi tri hien tai (GPS); nguoc lai dang xem dia diem da luu. */
     private var place: SavedPlace? = null
-    private var placeWeather: Weather? = null
     private var loading: Job? = null
 
+    /** Xin xong quyen thong bao moi hoi quyen vi tri chay nen, khong chong hai hop len nhau. */
+    private var pendingBackground = false
+
+    /** De biet nguoi dung vua bat quyen vi tri trong Cai dat cua may. */
+    private var hadLocation = false
+
     private val notificationRequest =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (!granted) Toast.makeText(this, "Chưa cho phép thông báo nên app không nhắc được", Toast.LENGTH_LONG).show()
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            updateNotifyBlocked()
+            if (pendingBackground) {
+                pendingBackground = false
+                askBackgroundLocation()
+            }
         }
 
-    private fun shownWeather() = if (place == null) repository.cached() else placeWeather
+    /** Ke ca du lieu da het han, de man hinh noi ro. */
+    private fun shownWeather() = place.let { if (it == null) repository.latest() else repository.cachedPreview(it) }
 
     private val locationRequest =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
             if (result.values.any { it }) {
+                hadLocation = true
                 WeatherWorker.refreshNow(this)
-                askNotifications()
-                askBackgroundLocation()
+                pendingBackground = askNotifications()
+                if (!pendingBackground) askBackgroundLocation()
+            } else if (!shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) &&
+                !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)
+            ) {
+                locationBlocked()
             } else {
-                showStatus(getString(R.string.need_location))
+                askNotifications()
             }
         }
 
@@ -122,17 +142,37 @@ class MainActivity : ComponentActivity() {
         render()
         highlightTabs()
         highlightInterval()
-        showWallpapers()
+        shownWallpaper = Wallpaper.effective(this)
+        // Chua mo tab cai dat thi chua can dung anh thu nho
+        if (findViewById<ViewGroup>(R.id.wallpapers).childCount > 0 || currentTab() == SETTINGS) showWallpapers()
     }
 
     private var shownWallpaper: String? = null
+
+    private val thumbnails = HashMap<Int, Bitmap>()
+
+    /** Giai ma anh thu nho o luong nen (hon 30 hinh), lan sau lay lai tu bo nho. */
+    private fun showThumbnail(view: ImageView, id: Int) {
+        thumbnails[id]?.let { return view.setImageBitmap(it) }
+        lifecycleScope.launch {
+            val bitmap = withContext(Dispatchers.IO) {
+                val options = BitmapFactory.Options().apply {
+                    inScaled = false
+                    inSampleSize = 4
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+                BitmapFactory.decodeResource(resources, id, options)
+            } ?: return@launch
+            thumbnails[id] = bitmap
+            view.setImageBitmap(bitmap)
+        }
+    }
 
     /** Hang anh thu nho de chon hinh nen. */
     private fun showWallpapers() {
         val row = findViewById<LinearLayout>(R.id.wallpapers)
         row.removeAllViews()
         val selected = Wallpaper.effective(this)
-        shownWallpaper = selected
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         fun add(key: String, label: String, fill: (ImageView) -> Unit, click: () -> Unit) {
@@ -149,7 +189,7 @@ class MainActivity : ComponentActivity() {
             }
             val name = TextView(this).apply {
                 text = label
-                textSize = 11f
+                textSize = 13f
                 gravity = android.view.Gravity.CENTER
                 setTextColor(Color.WHITE)
                 maxLines = 1
@@ -158,8 +198,9 @@ class MainActivity : ComponentActivity() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(4), 0, dp(4), 0)
-                addView(image, LinearLayout.LayoutParams(dp(62), dp(96)))
-                addView(name, LinearLayout.LayoutParams(dp(62), LinearLayout.LayoutParams.WRAP_CONTENT))
+                addView(image, LinearLayout.LayoutParams(dp(68), dp(96)))
+                addView(name, LinearLayout.LayoutParams(dp(68), LinearLayout.LayoutParams.WRAP_CONTENT))
+                isSelected = key == selected
                 setOnClickListener { click() }
             }
             Motion.press(item)
@@ -170,10 +211,7 @@ class MainActivity : ComponentActivity() {
             useWallpaper(Wallpaper.AUTO)
         }
         Wallpaper.presets.forEach { (key, label, id) ->
-            add(key, label, { view ->
-                val options = BitmapFactory.Options().apply { inScaled = false; inSampleSize = 4 }
-                view.setImageBitmap(BitmapFactory.decodeResource(resources, id, options))
-            }) { useWallpaper(key) }
+            add(key, label, { view -> showThumbnail(view, id) }) { useWallpaper(key) }
         }
         val photo = Wallpaper.photoFile(this)
         add(Wallpaper.PHOTO, if (photo.exists()) "Ảnh của bạn" else "Chọn ảnh", { view ->
@@ -201,29 +239,36 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            // Tinh ca tai tho, lo camera (nhat la khi xoay ngang)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
+        limitWidth()
+        shownWallpaper = Wallpaper.effective(this)
+        hadLocation = LocationHelper.hasPermission(this)
+        pendingBackground = savedInstanceState?.getBoolean(KEY_PENDING) ?: false
+        // Noi da chon xem lan truoc
+        val remembered = getPreferences(MODE_PRIVATE).getString(KEY_PLACE, null)
+        place = places.all().firstOrNull { it.name == remembered }
 
         findViewById<Button>(R.id.refresh).setOnClickListener { refresh() }
         findViewById<Button>(R.id.addWidget).setOnClickListener { addWidget() }
         findViewById<Button>(R.id.permission).setOnClickListener { askBackgroundLocation() }
         findViewById<View>(R.id.place).setOnClickListener { choosePlace() }
+        findViewById<View>(R.id.retry).setOnClickListener { refresh() }
+        findViewById<View>(R.id.useLocation).setOnClickListener { useMyLocation() }
+        findViewById<View>(R.id.pickPlace).setOnClickListener { searchPlace() }
         setUpSwitches()
         setUpInterval()
         setUpStyle()
         setUpWidgetText()
         setUpTextColor()
         setUpAppText()
-        // Dung anh xem truoc ton thoi gian, de sau khung hinh dau cho mo app muot
-        findViewById<View>(R.id.root).post {
-            showWallpapers()
-            Motion.pressAll(findViewById(R.id.wallpapers))
-        }
         Glass.follow(findViewById(R.id.root))
         // Mo lai thi ve dung tab dang xem; mo tu widget lich thi vao thang tab lich
         restoredTab = savedInstanceState?.getInt(KEY_TAB) ?: 0
+        onBackPressedDispatcher.addCallback(this, backToCalendar)
         setUpTabs(savedInstanceState == null && intent.getBooleanExtra(KEY_CALENDAR, false))
         if (savedInstanceState == null) {
             openRequested(intent)
@@ -248,8 +293,96 @@ class MainActivity : ComponentActivity() {
 
         WeatherWorker.schedule(this)
         NotifyAlarm.schedule(this)
-        if (savedInstanceState == null) refresh()
-        if (LocationHelper.hasPermission(this)) askNotifications()
+        if (savedInstanceState == null && hadLocation) WeatherWorker.refreshNow(this)
+        place?.let { if (savedInstanceState == null || repository.cachedPreview(it) == null) showPlace(it) }
+        // Lan dau mo app thi hoi noi muon xem truoc, chon xong moi xin quyen thong bao
+        if (!offerStart() && savedInstanceState == null) askNotifications()
+    }
+
+    private fun offerStart(): Boolean {
+        val prefs = getPreferences(MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_STARTED, false) || hadLocation || place != null || repository.latest() != null) return false
+        fun started() = prefs.edit { putBoolean(KEY_STARTED, true) }
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Xem thời tiết ở đâu?")
+            .setMessage("App cần biết nơi bạn ở để báo mưa nắng. Lịch âm vẫn xem được dù chưa chọn.")
+            .setView(box)
+            .setNegativeButton("Để sau") { _, _ ->
+                started()
+                askNotifications()
+            }
+            .setOnCancelListener {
+                started()
+                askNotifications()
+            }
+            .create()
+        fun choice(label: String, action: () -> Unit) {
+            val button = TextView(this).apply {
+                text = label
+                textSize = 17f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                minHeight = dp(64)
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                setBackgroundResource(R.drawable.bg_choice)
+                setOnClickListener {
+                    started()
+                    dialog.dismiss()
+                    action()
+                }
+            }
+            box.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(10)
+            })
+        }
+        choice("📍 Dùng vị trí của tôi") { useMyLocation() }
+        choice("🔍 Tự chọn địa điểm") { searchPlace() }
+        dialog.show()
+        dialog.themed()
+        return true
+    }
+
+    private fun locationBlocked() {
+        AlertDialog.Builder(this)
+            .setTitle("Chưa được dùng vị trí")
+            .setMessage("Bạn có thể mở Cài đặt, vào Quyền → Vị trí để cho phép, hoặc tự chọn địa điểm.")
+            .setPositiveButton("Mở cài đặt") { _, _ -> openAppSettings() }
+            .setNegativeButton("Tự chọn địa điểm") { _, _ -> searchPlace() }
+            .show()
+            .themed()
+    }
+
+    private fun openAppSettings() = startActivity(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+    )
+
+    private fun updateNotifyBlocked() {
+        findViewById<View>(R.id.notifyBlocked).visibility =
+            if (NotificationManagerCompat.from(this).areNotificationsEnabled()) View.GONE else View.VISIBLE
+    }
+
+    /** May bang: noi dung khong keo gian qua rong. */
+    private fun limitWidth() {
+        if (resources.configuration.screenWidthDp <= MAX_WIDTH + 32) return
+        val width = (MAX_WIDTH * resources.displayMetrics.density).toInt()
+        listOf(R.id.weatherTab, R.id.calendarTab, R.id.settingsTab).forEach {
+            val content = findViewById<ViewGroup>(it).getChildAt(0)
+            content.layoutParams = (content.layoutParams as FrameLayout.LayoutParams).apply {
+                this.width = width
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+        }
+        val bar = findViewById<View>(R.id.tabBar)
+        bar.layoutParams = (bar.layoutParams as LinearLayout.LayoutParams).apply {
+            this.width = width
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
     }
 
     /** App dang mo san ma bam widget: chuyen thang toi cho can xem, khong tao lai man hinh. */
@@ -269,6 +402,11 @@ class MainActivity : ComponentActivity() {
         // App mo qua dem co the vua buoc vao hoac ra khoi dip le
         if (shownWallpaper != Wallpaper.effective(this)) applyWallpaper()
         updatePermissionButton()
+        updateNotifyBlocked()
+        if (!hadLocation && LocationHelper.hasPermission(this)) {
+            hadLocation = true
+            WeatherWorker.refreshNow(this)
+        }
         // Ve sau khung hinh dau cho mo app nhanh, ma van san sang truoc khi bam sang tab lich
         prepareCalendar()
         setClockFormat()
@@ -317,12 +455,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     backgroundRequest.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                 } else {
-                    startActivity(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.fromParts("package", packageName, null)
-                        )
-                    )
+                    openAppSettings()
                 }
             }
             .setNegativeButton("Để sau", null)
@@ -335,14 +468,22 @@ class MainActivity : ComponentActivity() {
         findViewById<View>(R.id.permission).visibility = if (needed) View.VISIBLE else View.GONE
     }
 
-    private fun askNotifications() {
+    /** Tra ve true neu vua mo hop xin quyen. */
+    private fun askNotifications(): Boolean {
         val wanted = repository.rainAlert || repository.morningNews || repository.lunarReminder
-        if (wanted && Build.VERSION.SDK_INT >= 33 &&
+        val ask = wanted && Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (ask) notificationRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+        return ask
     }
 
     private fun setUpSwitches() {
+        findViewById<View>(R.id.notifyBlocked).setOnClickListener {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            )
+        }
+        findViewById<View>(R.id.notifyHelp).setOnClickListener { openAppSettings() }
         fun bind(id: Int, value: Boolean, save: (Boolean) -> Unit) {
             val switch = findViewById<Switch>(id)
             switch.isChecked = value
@@ -419,23 +560,45 @@ class MainActivity : ComponentActivity() {
             .setTitle("Xem thời tiết tại")
             .setItems(names.toTypedArray()) { _, index ->
                 when {
-                    index == 0 -> showCurrent()
+                    index == 0 -> useMyLocation()
                     index <= saved.size -> showPlace(saved[index - 1])
                     index == saved.size + 1 -> searchPlace()
-                    else -> {
-                        place?.let { places.remove(it) }
-                        showCurrent()
-                    }
+                    else -> place?.let { confirmRemove(it) }
                 }
             }
             .show()
             .themed()
     }
 
+    private fun confirmRemove(target: SavedPlace) {
+        AlertDialog.Builder(this)
+            .setTitle("Xóa địa điểm?")
+            .setMessage("Xóa “${target.name}” khỏi danh sách đã lưu.")
+            .setPositiveButton("Xóa") { _, _ ->
+                places.remove(target)
+                repository.forgetPreview(target)
+                showCurrent()
+            }
+            .setNegativeButton("Không xóa", null)
+            .show()
+            .themed()
+    }
+
+    private fun useMyLocation() {
+        showCurrent()
+        refresh()
+    }
+
     private fun showCurrent() {
         loading?.cancel()
-        place = null
-        placeWeather = null
+        selectPlace(null)
+    }
+
+    /** Doi noi dang xem va nho lai cho lan mo sau. */
+    private fun selectPlace(target: SavedPlace?) {
+        place = target
+        getPreferences(MODE_PRIVATE).edit { putString(KEY_PLACE, target?.name) }
+        showStatus("")
         render()
     }
 
@@ -447,10 +610,10 @@ class MainActivity : ComponentActivity() {
             val result = runCatching { withContext(Dispatchers.IO) { repository.preview(target) } }
             ensureActive()
             result.onSuccess {
-                place = target
-                placeWeather = it
-                render()
+                selectPlace(target)
             }.onFailure {
+                // Mat mang thi xem du bao da luu cua noi do
+                if (repository.cachedPreview(target) != null) selectPlace(target)
                 showStatus("Không tải được ${target.name}. Kiểm tra mạng.")
             }
         }
@@ -470,16 +633,35 @@ class MainActivity : ComponentActivity() {
             })
             .setPositiveButton("Tìm") { _, _ -> findPlace(input.text.toString().trim()) }
             .setNegativeButton("Hủy", null)
-            .show()
+            .create()
+            .apply {
+                // Mo hop thoai la go duoc ngay, khong phai cham vao o
+                window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+                input.requestFocus()
+                show()
+            }
             .themed()
     }
 
     private fun findPlace(query: String) {
         if (query.isEmpty()) return
-        lifecycleScope.launch {
-            val found = withContext(Dispatchers.IO) { repository.search(query) }
-            if (found.isEmpty()) {
-                Toast.makeText(this@MainActivity, "Không tìm thấy “$query”", Toast.LENGTH_LONG).show()
+        var search: Job? = null
+        val waiting = AlertDialog.Builder(this)
+            .setMessage("Đang tìm “$query”…")
+            .setNegativeButton("Hủy", null)
+            .setOnDismissListener { search?.cancel() }
+            .show()
+            .themed()
+        search = lifecycleScope.launch {
+            val result = runCatching { withContext(Dispatchers.IO) { repository.search(query) } }
+            ensureActive()
+            waiting.setOnDismissListener(null)
+            waiting.dismiss()
+            val found = result.getOrNull()
+            if (found.isNullOrEmpty()) {
+                val message = if (found == null) "Không có mạng nên chưa tìm được. Bạn thử lại khi có sóng."
+                    else "Không tìm thấy “$query”. Thử gõ tên huyện hoặc tỉnh."
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
                 return@launch
             }
             AlertDialog.Builder(this@MainActivity)
@@ -487,6 +669,7 @@ class MainActivity : ComponentActivity() {
                 .setItems(found.map { it.name }.toTypedArray()) { _, index ->
                     places.add(found[index])
                     showPlace(found[index])
+                    askNotifications()
                 }
                 .show()
                 .themed()
@@ -521,12 +704,18 @@ class MainActivity : ComponentActivity() {
 
     private fun highlightInterval() {
         intervalButtons().forEach { (minutes, button) ->
+            button.isSelected = minutes == repository.intervalMinutes
             if (minutes == repository.intervalMinutes) Glass.pill(button, repository.style)
             else button.background = null
         }
     }
 
     private var restoredTab = 0
+
+    /** Dang o Thoi tiet, Cai dat thi nut quay lai ve Lich truoc. */
+    private val backToCalendar = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = selectTab(CALENDAR)
+    }
 
     private fun setUpTabs(showCalendar: Boolean) {
         calendar = CalendarTab(findViewById(R.id.calendarTab), repository)
@@ -548,6 +737,9 @@ class MainActivity : ComponentActivity() {
         val all = tabs()
         val before = currentTab()
         val shown = all[index].second
+        backToCalendar.isEnabled = index != CALENDAR
+        // Anh thu nho hinh nen ton thoi gian, chi dung khi mo tab cai dat lan dau
+        if (index == SETTINGS && findViewById<ViewGroup>(R.id.wallpapers).childCount == 0) showWallpapers()
         // Chi dong khi that su doi tab, lan mo dau thi khong
         if (before >= 0 && before != index) {
             Motion.slide(all[before].second, shown, if (index > before) 1 else -1)
@@ -593,6 +785,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_TAB, currentTab())
+        outState.putBoolean(KEY_PENDING, pendingBackground)
     }
 
     private fun setUpStyle() {
@@ -630,6 +823,7 @@ class MainActivity : ComponentActivity() {
     private fun textButtons() = listOf(R.id.textSmall, R.id.textMedium, R.id.textLarge).map { findViewById<TextView>(it) }
 
     private fun highlightWidgetText() = textButtons().forEachIndexed { size, button ->
+        button.isSelected = size == repository.widgetText
         if (size == repository.widgetText) Glass.pill(button, repository.style) else button.background = null
     }
 
@@ -740,6 +934,7 @@ class MainActivity : ComponentActivity() {
         )
         colorButtons().forEachIndexed { index, button ->
             button.background = null
+            button.isSelected = index == chosen
             val dot = ColorDot(colors[index], index == chosen, size, if (index == 0) "A" else "")
             button.setCompoundDrawablesRelativeWithIntrinsicBounds(null, dot, null, null)
         }
@@ -749,6 +944,7 @@ class MainActivity : ComponentActivity() {
         .map { findViewById<TextView>(it) }
 
     private fun highlightTextEffect() = effectButtons().forEachIndexed { index, button ->
+        button.isSelected = index == repository.textEffect
         if (index == repository.textEffect) Glass.pill(button, repository.style) else button.background = null
     }
 
@@ -806,6 +1002,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun highlightAppText() = appTextButtons().forEachIndexed { size, button ->
+        button.isSelected = size == repository.appText
         if (size == repository.appText) Glass.pill(button, repository.style) else button.background = null
     }
 
@@ -929,7 +1126,9 @@ class MainActivity : ComponentActivity() {
      * Nen khac: bo cuc cu, thoi tiet to o giua. Loi nhac ngay luon o phia duoi.
      */
     private fun arrangeHeader() {
-        val festive = Wallpaper.effective(this) in Wallpaper.holidayKeys
+        val festive = sideHeader()
+        val holiday = Wallpaper.effective(this) in Wallpaper.holidayKeys
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
@@ -956,12 +1155,12 @@ class MainActivity : ComponentActivity() {
             status.moveTo(box, 2, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(6) })
         }
         box.gravity = if (festive) android.view.Gravity.END else android.view.Gravity.CENTER_HORIZONTAL
-        findViewById<View>(R.id.artSpace).visibility = if (festive) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.artSpace).visibility = if (holiday && !landscape) View.VISIBLE else View.GONE
 
         findViewById<TextView>(R.id.place).textSize = if (festive) 30f else 22f
         findViewById<TextClock>(R.id.clock).textSize = 15f
         lunar.textSize = 14f
-        status.textSize = 12f
+        status.textSize = 13f
         findViewById<LinearLayout>(R.id.hero).orientation =
             if (festive) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         val icon = dp(if (festive) 68 else 150)
@@ -979,21 +1178,55 @@ class MainActivity : ComponentActivity() {
         applyTextColor()
     }
 
+    /** Hai cot cho nen ngay le; man hep hoac chu to thi xep doc nhu thuong. */
+    private fun sideHeader(): Boolean {
+        val config = resources.configuration
+        return Wallpaper.effective(this) in Wallpaper.holidayKeys &&
+            config.screenWidthDp >= 360 && config.fontScale <= 1.15f
+    }
+
     private fun showLunar() {
         // Nen ngay le thi cot ben trai hep, tach ten tiet va ngay sang tiet thanh hai dong
         val term = LunarCalendar.solarTermLine()
-        val festive = Wallpaper.effective(this) in Wallpaper.holidayKeys
+        val festive = sideHeader()
         findViewById<TextView>(R.id.lunar).text =
             LunarCalendar.today().full + "\n" + if (festive) term.replace(" · ", "\n") else term
     }
 
+    /** Danh sach gio, ngay dang hien; du lieu khong doi thi khong dung lai. */
+    private var shownLists: Any? = null
+
+    /** An hien cac khoi theo tinh trang du lieu: chua co, du bao cu, hoac da het han. */
+    private fun showState(weather: Weather?) {
+        val usable = weather != null && !weather.expired
+        fun visible(id: Int, shown: Boolean) {
+            findViewById<View>(id).visibility = if (shown) View.VISIBLE else View.GONE
+        }
+        visible(R.id.weatherBox, usable)
+        visible(R.id.forecastBody, usable)
+        visible(R.id.emptyBox, weather == null)
+        visible(R.id.staleBox, weather != null && (weather.isForecast || weather.expired))
+        if (weather == null) {
+            findViewById<TextView>(R.id.place).text = "${place?.name ?: getString(R.string.app_name)} ▾"
+            return
+        }
+        val saved = SimpleDateFormat("HH:mm 'ngày' dd/MM", Locale.US).format(Date(weather.updatedAt))
+        findViewById<TextView>(R.id.staleText).text =
+            if (weather.expired) "Dự báo lưu lúc $saved đã hết. Cần có mạng để xem thời tiết mới."
+            else "Đây là dự báo đã lưu lúc $saved, không phải số đo trực tiếp."
+    }
+
     private fun render() {
         arrangeHeader()
-        val weather = shownWeather() ?: return
+        val weather = shownWeather()
+        showState(weather)
+        if (weather == null) return
         Glass.backdrop(findViewById(R.id.root), weather.code, weather.isDay, repository.style)
         findViewById<TextView>(R.id.place).text = "${weather.place} ▾"
-        findViewById<ImageView>(R.id.icon)
-            .setImageResource(WeatherCodes.icon(weather.code, weather.isDay))
+        findViewById<ImageView>(R.id.icon).apply {
+            setImageResource(WeatherCodes.icon(weather.code, weather.isDay))
+            contentDescription = WeatherCodes.text(weather.code)
+        }
         findViewById<TextView>(R.id.temp).text = "${weather.temp}°"
         findViewById<TextView>(R.id.description).text = WeatherCodes.text(weather.code)
         findViewById<TextView>(R.id.feels).text = "${weather.feels}°"
@@ -1003,6 +1236,19 @@ class MainActivity : ComponentActivity() {
             "Cập nhật lúc " +
                 SimpleDateFormat("HH:mm dd/MM", Locale.US).format(Date(weather.updatedAt))
         )
+        if (weather.expired) return
+
+        val advice = Advice.today(weather)
+        findViewById<TextView>(R.id.advice).apply {
+            visibility = if (advice.isEmpty()) View.GONE else View.VISIBLE
+            text = advice.joinToString("\n")
+        }
+        renderTomorrow(weather)
+        renderAir(weather)
+
+        val lists = Triple(weather.hours, weather.days, repository.style)
+        if (lists == shownLists) return
+        shownLists = lists
 
         val hours = findViewById<LinearLayout>(R.id.hours)
         hours.removeAllViews()
@@ -1015,21 +1261,16 @@ class MainActivity : ComponentActivity() {
             hours.addView(item)
         }
 
-        val advice = Advice.today(weather)
-        findViewById<TextView>(R.id.advice).apply {
-            visibility = if (advice.isEmpty()) View.GONE else View.VISIBLE
-            text = advice.joinToString("\n")
-        }
-        renderTomorrow(weather)
-        renderAir(weather)
         findViewById<HourChartView>(R.id.chart).show(weather.hours)
 
         val days = findViewById<LinearLayout>(R.id.days)
         days.removeAllViews()
-        weather.days.forEachIndexed { index, day ->
+        // Tai san 10 ngay de phong mat mang, man hinh chi hien 7 ngay tu hom nay
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        weather.days.take(7).forEach { day ->
             val item = layoutInflater.inflate(R.layout.item_day, days, false)
             item.findViewById<TextView>(R.id.dayName).text =
-                (if (index == 0) "Hôm nay" else dayLabel(day.date, "EEE dd/MM")) +
+                (if (day.date == today) "Hôm nay" else dayLabel(day.date, "EEE dd/MM")) +
                     "\nÂL ${LunarCalendar.of(day.date).short}"
             item.findViewById<ImageView>(R.id.dayIcon).setImageResource(WeatherCodes.icon(day.code, true))
             item.findViewById<TextView>(R.id.dayRain).text = "${day.rain}%"
@@ -1042,6 +1283,11 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val KEY_TAB = "tab"
         private const val CALENDAR = 0
+        private const val SETTINGS = 2
+        private const val MAX_WIDTH = 600
+        private const val KEY_PLACE = "place"
+        private const val KEY_STARTED = "started"
+        private const val KEY_PENDING = "pendingBackground"
         private const val CUSTOM = 5
         private const val GLOW = 10
         const val KEY_CALENDAR = "calendar"

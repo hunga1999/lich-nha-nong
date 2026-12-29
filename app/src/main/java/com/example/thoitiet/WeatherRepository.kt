@@ -11,7 +11,10 @@ import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -33,7 +36,12 @@ data class Weather(
     val hours: List<Hour>,
     val days: List<Day>,
     val air: AirQuality? = null,
+    /** So do da cu: nhiet do, troi mua nang... lay theo du bao da luu cho gio hien tai. */
+    val isForecast: Boolean = false,
 ) {
+    /** Du bao da luu khong con ngay gio nao tu hien tai tro di. */
+    val expired: Boolean get() = days.isEmpty() || hours.isEmpty()
+
     fun tomorrow(): Day? {
         val date = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }.time
         val key = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
@@ -142,12 +150,41 @@ class WeatherRepository(private val context: Context) {
         return lat to lon
     }
 
-    fun cached(): Weather? {
+    /** Thoi tiet vi tri hien tai; null khi chua co hoac du bao da het han. */
+    fun cached(): Weather? = latest()?.takeUnless { it.expired }
+
+    /** Nhu [cached] nhung van tra ve khi du bao da het, de man hinh noi ro cho nguoi dung. */
+    fun latest(): Weather? {
         val json = prefs.getString("json", null) ?: return null
+        return memoized(
+            "current", json, PlaceNames.join(prefs.getString("place", "")!!.split(", ")), prefs.getLong("updatedAt", 0),
+            prefs.getString("air", null)
+        )
+    }
+
+    /** Lan tai gan nhat cua dia diem da luu, dung khi mat mang. */
+    fun cachedPreview(place: SavedPlace): Weather? {
+        val json = previews.getString("${place.name}.json", null) ?: return null
+        return memoized(
+            "place:${place.name}", json, place.name, previews.getLong("${place.name}.at", 0),
+            previews.getString("${place.name}.air", null)
+        )
+    }
+
+    fun forgetPreview(place: SavedPlace) = previews.edit {
+        listOf("json", "air", "at").forEach { remove("${place.name}.$it") }
+    }
+
+    /** Giai ma JSON ton thoi gian nen giu lai ket qua; khoa doi theo lan tai va moi 15 phut (qua gio moi). */
+    private fun memoized(source: String, json: String, place: String, updatedAt: Long, air: String?): Weather? {
+        val now = System.currentTimeMillis()
+        val key = "$updatedAt/${now / QUARTER}/${now - updatedAt > STALE}/${TimeZone.getDefault().id}/$place"
+        memo[source]?.let { if (it.first == key) return it.second }
         return runCatching {
-            parse(json, prefs.getString("place", "")!!, prefs.getLong("updatedAt", 0))
-                .copy(air = prefs.getString("air", null)?.let(::parseAir))
-        }.getOrNull()
+            val weather = parse(json, place, updatedAt, now)
+            // Chat luong khong khi khong co du bao, so cu thi bo
+            if (weather.isForecast) weather else weather.copy(air = air?.let(::parseAir))
+        }.getOrNull()?.also { memo[source] = key to it }
     }
 
     /** Goi tren luong nen. */
@@ -169,42 +206,61 @@ class WeatherRepository(private val context: Context) {
     }
 
     /** Thoi tiet cua dia diem da luu, khong ghi vao cache cua vi tri hien tai. Goi tren luong nen. */
-    fun preview(place: SavedPlace): Weather =
-        parse(download(forecastUrl(place.lat, place.lon)), place.name, System.currentTimeMillis())
-            .copy(air = downloadAir(place.lat, place.lon)?.let(::parseAir))
+    fun preview(place: SavedPlace): Weather {
+        val body = download(forecastUrl(place.lat, place.lon))
+        val now = System.currentTimeMillis()
+        val weather = parse(body, place.name, now) // du lieu loi thi nem ra, giu nguyen ban luu cu
+        val air = downloadAir(place.lat, place.lon)
+        previews.edit {
+            putString("${place.name}.json", body)
+            putString("${place.name}.air", air)
+            putLong("${place.name}.at", now)
+        }
+        return weather.copy(air = air?.let(::parseAir))
+    }
 
-    /** Tim dia danh: dung dich vu cua may, khong ra thi hoi Open-Meteo. Goi tren luong nen. */
+    /**
+     * Tim dia danh: dung dich vu cua may, khong ra thi hoi Open-Meteo. Goi tren luong nen.
+     * Danh sach rong la khong co noi nao ten nhu vay; mat mang thi nem loi.
+     */
     @Suppress("DEPRECATION")
     fun search(query: String): List<SavedPlace> {
+        // Bo tim dia chi cua mot so may (may noi dia Trung Quoc) tra ve dia danh nuoc khac: uu tien Viet Nam
+        val online = runCatching { searchOnline(query, "&countryCode=VN") }
+        online.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
         val local = runCatching {
             Geocoder(context, Locale("vi", "VN")).getFromLocationName(query, 5)
-        }.getOrNull().orEmpty().filter { it.hasLatitude() && it.hasLongitude() }.map {
-            val name = listOfNotNull(it.featureName, it.subAdminArea, it.adminArea, it.countryName)
-                .distinct().joinToString(", ")
-            SavedPlace(name, it.latitude, it.longitude)
-        }
-        if (local.isNotEmpty()) return local
-
-        return runCatching {
-            val url = "https://geocoding-api.open-meteo.com/v1/search?count=5&language=vi&name=" +
-                URLEncoder.encode(query, "UTF-8")
-            val results = JSONObject(download(url)).optJSONArray("results") ?: return emptyList()
-            (0 until results.length()).map {
-                val item = results.getJSONObject(it)
-                val name = listOf(item.optString("name"), item.optString("admin1"), item.optString("country"))
-                    .filter { part -> part.isNotEmpty() }.distinct().joinToString(", ")
-                SavedPlace(name, item.getDouble("latitude"), item.getDouble("longitude"))
+        }.getOrNull().orEmpty()
+            .filter { it.hasLatitude() && it.hasLongitude() && it.countryCode == "VN" }
+            .map {
+                val name = PlaceNames.join(listOf(it.featureName, it.subAdminArea, it.adminArea))
+                SavedPlace(name, it.latitude, it.longitude)
             }
-        }.onFailure { Log.w("ThoiTiet", "Khong tim duoc dia danh", it) }.getOrDefault(emptyList())
+        if (local.isNotEmpty()) return local
+        online.getOrThrow() // mat mang thi bao mat mang, khong bao "khong tim thay"
+        return searchOnline(query, "")
+    }
+
+    private fun searchOnline(query: String, filter: String): List<SavedPlace> {
+        val url = "https://geocoding-api.open-meteo.com/v1/search?count=5&language=vi$filter&name=" +
+            URLEncoder.encode(query, "UTF-8")
+        val results = JSONObject(download(url)).optJSONArray("results") ?: return emptyList()
+        return (0 until results.length()).map {
+            val item = results.getJSONObject(it)
+            val country = item.optString("country").takeIf { item.optString("country_code") != "VN" }
+            val name = PlaceNames.join(listOf(item.optString("name"), item.optString("admin1"), country))
+            SavedPlace(name, item.getDouble("latitude"), item.getDouble("longitude"))
+        }
     }
 
     private fun forecastUrl(lat: Double, lon: Double) = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m" +
             "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
+            ",relative_humidity_2m,apparent_temperature,wind_speed_10m" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
             ",apparent_temperature_max,wind_speed_10m_max,uv_index_max,sunrise,sunset" +
-            "&timezone=auto&forecast_days=7"
+            "&timezone=auto&forecast_days=10" // 10 ngay: mat mang vai hom van du 7 ngay toi
 
     private fun downloadAir(lat: Double, lon: Double): String? = runCatching {
         download(
@@ -242,7 +298,7 @@ class WeatherRepository(private val context: Context) {
             Thread.sleep(1500)
         }
         val district = address?.subAdminArea ?: address?.locality ?: address?.subLocality
-        val parts = listOfNotNull(district, address?.adminArea).distinct()
+        val parts = listOfNotNull(district, address?.adminArea).map { PlaceNames.accented(it) }.distinct()
         if (parts.isNotEmpty()) return parts.joinToString(", ")
 
         // Khong tra duoc: neu van o gan cho cu (khoang 1 km) thi giu ten cu
@@ -252,14 +308,19 @@ class WeatherRepository(private val context: Context) {
         return if (near && oldName != null) oldName else "%.3f, %.3f".format(Locale.US, lat, lon)
     }
 
-    private fun parse(json: String, place: String, updatedAt: Long): Weather {
+    private fun parse(json: String, place: String, updatedAt: Long, now: Long = System.currentTimeMillis()): Weather {
         val root = JSONObject(json)
         val current = root.getJSONObject("current")
         val hourly = root.getJSONObject("hourly")
         val daily = root.getJSONObject("daily")
 
-        // Gio dang "yyyy-MM-ddTHH:mm" theo mui gio noi xem, so sanh chuoi la du
-        val thisHour = current.getString("time").substring(0, 13)
+        // Gio dang "yyyy-MM-ddTHH:mm" theo mui gio noi xem, so sanh chuoi la du.
+        // Gio hien tai tinh tu dong ho may (khong lay trong du lieu) de du lieu cu tu bo ngay gio da qua.
+        val offset = if (root.has("utc_offset_seconds")) root.getInt("utc_offset_seconds") * 1000L
+            else TimeZone.getDefault().getOffset(now).toLong()
+        val thisHour = SimpleDateFormat("yyyy-MM-dd'T'HH", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(now + offset))
+        val today = thisHour.substring(0, 10)
         val times = hourly.getJSONArray("time")
         val allHours = (0 until times.length())
             .map {
@@ -271,9 +332,10 @@ class WeatherRepository(private val context: Context) {
                     rain = hourly.getJSONArray("precipitation_probability").optInt(it),
                 )
             }
-        val hours = allHours.filter { it.first.substring(0, 13) >= thisHour }.take(24).map { it.second }
+        val first = allHours.indexOfFirst { it.first.substring(0, 13) >= thisHour }
+        val hours = if (first < 0) emptyList() else allHours.drop(first).take(24).map { it.second }
         val dates = daily.getJSONArray("time")
-        val days = (0 until dates.length()).map {
+        val days = (0 until dates.length()).filter { dates.getString(it) >= today }.map {
             Day(
                 date = dates.getString(it),
                 min = daily.getJSONArray("temperature_2m_min").getDouble(it).roundToInt(),
@@ -289,17 +351,36 @@ class WeatherRepository(private val context: Context) {
                 hours = allHours.filter { hour -> hour.first.startsWith(dates.getString(it)) }.map { hour -> hour.second },
             )
         }
+
+        // So do cu qua thi thay bang du bao cua gio nay
+        val forecast = now - updatedAt > STALE
+        val hourNow = if (forecast) hours.firstOrNull() else null
+        fun reading(name: String): Double {
+            val value = if (hourNow == null) Double.NaN else hourly.optJSONArray(name)?.optDouble(first) ?: Double.NaN
+            // Cache ban cu chua co do am, gio theo gio: dung so do luc tai
+            return if (value.isNaN()) current.getDouble(name) else value
+        }
         return Weather(
             place = place,
             updatedAt = updatedAt,
-            temp = current.getDouble("temperature_2m").roundToInt(),
-            feels = current.getDouble("apparent_temperature").roundToInt(),
-            humidity = current.getInt("relative_humidity_2m"),
-            wind = current.getDouble("wind_speed_10m").roundToInt(),
-            code = current.getInt("weather_code"),
-            isDay = current.getInt("is_day") == 1,
+            temp = hourNow?.temp ?: current.getDouble("temperature_2m").roundToInt(),
+            feels = reading("apparent_temperature").roundToInt(),
+            humidity = reading("relative_humidity_2m").roundToInt(),
+            wind = reading("wind_speed_10m").roundToInt(),
+            code = hourNow?.code ?: current.getInt("weather_code"),
+            isDay = hourNow?.isDay ?: (current.getInt("is_day") == 1),
             hours = hours,
             days = days,
+            isForecast = forecast,
         )
+    }
+
+    private val previews by lazy { context.getSharedPreferences("previews", Context.MODE_PRIVATE) }
+
+    companion object {
+        /** Qua 3 tieng thi khong coi la so do truc tiep nua. */
+        private const val STALE = 3 * 60 * 60 * 1000L
+        private const val QUARTER = 15 * 60 * 1000L
+        private val memo = ConcurrentHashMap<String, Pair<String, Weather>>()
     }
 }

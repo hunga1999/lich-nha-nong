@@ -6,16 +6,31 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import java.util.Calendar
+import kotlin.concurrent.thread
 
-/** Hen gio gui ban tin: den gio thi cap nhat thoi tiet, Notifier se gui thong bao. */
+/** Hen gio gui thong bao: den gio thi nhac ngay am luon (khong can mang), roi cap nhat thoi tiet cho ban tin. */
 class NotifyAlarm : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        WeatherWorker.refreshNow(context)
         schedule(context)
+        notifyInBackground(context) { WeatherWorker.refreshNow(it) }
     }
 
     companion object {
-        /** Goi lai nhieu lan khong sao. Sau khi khoi dong lai may, tac vu dinh ky se hen lai. */
+        /** Chay Notifier ngoai luong chinh trong luc receiver con song, xong thi goi [after]. */
+        fun BroadcastReceiver.notifyInBackground(context: Context, after: (Context) -> Unit = {}) {
+            val result = goAsync()
+            val app = context.applicationContext
+            thread {
+                try {
+                    runCatching { Notifier.run(app) }
+                    after(app)
+                } finally {
+                    result.finish()
+                }
+            }
+        }
+
+        /** Goi lai nhieu lan khong sao. Sau khi khoi dong lai may, BootReceiver se hen lai. */
         fun schedule(context: Context) {
             val minutes = WeatherRepository(context).notifyMinutes
             val next = Calendar.getInstance().apply {

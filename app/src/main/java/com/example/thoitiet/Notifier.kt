@@ -12,7 +12,10 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-/** Thong bao sap mua, ban tin buoi sang va nhac ngay am. Duoc goi sau moi lan cap nhat nen. */
+/**
+ * Thong bao sap mua, ban tin buoi sang va nhac ngay am. Duoc goi sau moi lan cap nhat nen,
+ * khi den gio hen va khi khoi dong lai may.
+ */
 object Notifier {
     private const val RAIN_THRESHOLD = 60
     private const val RAIN_GAP = 4 * 60 * 60 * 1000L
@@ -23,6 +26,8 @@ object Notifier {
         if (weather.code >= 51) null
         else weather.hours.drop(1).take(2).firstOrNull { it.rain >= RAIN_THRESHOLD }
 
+    /** Dong bo de bao thuc va tac vu nen chay cung luc khong gui trung. */
+    @Synchronized
     fun run(context: Context) {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         val repository = WeatherRepository(context)
@@ -39,15 +44,16 @@ object Notifier {
             }
         }
 
-        // Ban tin: lan cap nhat dau tien trong vong 3 tieng ke tu gio da chon
         val calendar = Calendar.getInstance()
         val minutes = calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
-        if (minutes - repository.notifyMinutes !in 0 until 180) return
+        val late = minutes - repository.notifyMinutes
+        if (late < 0) return
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
 
-        if (repository.morningNews && state.getString("morning", null) != today) {
+        // Ban tin: lan dau co du lieu moi trong vong 3 tieng ke tu gio da chon
+        if (late < 180 && repository.morningNews && state.getString("morning", null) != today) {
             val day = weather?.days?.firstOrNull { it.date == today }
-            if (day != null) {
+            if (day != null && now - weather.updatedAt < FRESH) {
                 val air = weather.air?.let { " · AQI ${it.aqi} (${it.level})" } ?: ""
                 show(
                     context, 2, "morning", "Chào buổi sáng! Hôm nay ${day.min}° – ${day.max}°",
@@ -58,8 +64,9 @@ object Notifier {
             }
         }
 
+        // Nhac ngay am: du lieu nam trong may, sau gio da chon ma hom nay chua gui thi gui
         if (repository.lunarReminder && state.getString("lunar", null) != today) {
-            val lines = LunarRules.reminders(LunarEventStore(context).all(), daysBefore = repository.remindDays)
+            val lines = LunarRules.reminders(LunarEventStore(context).all(), calendar, repository.remindDays)
             if (lines.isNotEmpty()) show(context, 3, "lunar", "Đừng quên nhé", lines.joinToString("\n"))
             state.edit { putString("lunar", today) }
         }

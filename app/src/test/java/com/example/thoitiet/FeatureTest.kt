@@ -182,6 +182,7 @@ class FeatureTest {
 class PaletteTest {
     @Test
     fun everyHolidayWallpaperHasItsOwnPalette() {
-        assertEquals(Wallpaper.holidayKeys, Palette.holidays.keys)
+        assertTrue(Palette.holidays.keys.containsAll(Wallpaper.holidayKeys))
+        assertEquals(26, Palette.holidays.size) // 11 ngày lễ và 15 cảnh Việt Nam
     }
 }

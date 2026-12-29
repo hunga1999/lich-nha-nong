@@ -45,6 +45,22 @@ object Wallpaper {
         Triple("forest", "Rừng thông", R.drawable.wall_forest),
         Triple("blossom", "Hoa đào", R.drawable.wall_blossom),
         Triple("night", "Đêm trăng", R.drawable.wall_night),
+        // Phong canh va lang que Viet Nam, chi doi khi nguoi dung tu chon
+        Triple("halong", "Hạ Long", R.drawable.wall_halong),
+        Triple("turtle", "Hồ Gươm", R.drawable.wall_turtle),
+        Triple("pagoda", "Một Cột", R.drawable.wall_pagoda),
+        Triple("hue", "Cố đô Huế", R.drawable.wall_hue),
+        Triple("hoian", "Phố Hội", R.drawable.wall_hoian),
+        Triple("trangan", "Tràng An", R.drawable.wall_trangan),
+        Triple("sapa", "Sa Pa", R.drawable.wall_sapa),
+        Triple("fansipan", "Fansipan", R.drawable.wall_fansipan),
+        Triple("bridge", "Cầu Vàng", R.drawable.wall_bridge),
+        Triple("muine", "Mũi Né", R.drawable.wall_muine),
+        Triple("market", "Chợ nổi", R.drawable.wall_market),
+        Triple("paddy", "Lúa chín", R.drawable.wall_paddy),
+        Triple("lotus", "Đầm sen", R.drawable.wall_lotus),
+        Triple("buffalo", "Chiều quê", R.drawable.wall_buffalo),
+        Triple("gate", "Cổng làng", R.drawable.wall_gate),
         Triple("tet", "Tết", R.drawable.wall_tet),
         Triple("hungking", "Giỗ Tổ", R.drawable.wall_hungking),
         Triple("national", "Cờ đỏ", R.drawable.wall_national),
@@ -63,6 +79,12 @@ object Wallpaper {
 
     private var cached: Pair<String, Picture>? = null
 
+    /** Cac mau rut ra tu hinh nen, luu lai de widget va hop thoai khoi phai nap ca anh. */
+    private class Colors(val stamp: String, val bands: IntArray, val text: Int)
+
+    private var cachedColors: Colors? = null
+    private var installedAt = 0L
+
     private fun prefs(context: Context) = context.getSharedPreferences("wallpaper", Context.MODE_PRIVATE)
 
     fun selected(context: Context): String = prefs(context).getString("key", AUTO) ?: AUTO
@@ -80,18 +102,27 @@ object Wallpaper {
     fun photoFile(context: Context) = File(context.filesDir, "wallpaper.jpg")
 
     /** Anh nen dang chon, null la nen theo thoi tiet. */
+    @Synchronized
     fun current(context: Context): Picture? {
         val key = effective(context)
-        if (key == AUTO) return null
+        if (key == AUTO) {
+            cached = null // tra bo nho anh
+            return null
+        }
         cached?.let { if (it.first == key) return it.second }
+        // Giai ma thang ra anh sua duoc de khong phai giu hai ban cung luc
+        val options = BitmapFactory.Options().apply {
+            inScaled = false
+            inMutable = true
+        }
         val source = if (key == PHOTO) {
-            BitmapFactory.decodeFile(photoFile(context).path)
+            BitmapFactory.decodeFile(photoFile(context).path, options)
         } else {
             val id = presets.firstOrNull { it.first == key }?.third ?: return null
-            BitmapFactory.decodeResource(context.resources, id, BitmapFactory.Options().apply { inScaled = false })
+            BitmapFactory.decodeResource(context.resources, id, options)
         } ?: return null
         // Phu toi nhe de chu trang luon doc duoc; anh nguoi dung co the rat sang nen toi hon
-        val sharp = source.copy(Bitmap.Config.ARGB_8888, true)
+        val sharp = editable(source)
         Canvas(sharp).drawColor(Color.argb(if (key == PHOTO) 90 else 55, 0, 0, 0))
         return Picture(sharp, blur(sharp)).also { cached = key to it }
     }
@@ -99,8 +130,15 @@ object Wallpaper {
     /** Chep anh duoc chon vao app (thu nho) de khong phu thuoc quyen doc anh ve sau. */
     fun importPhoto(context: Context, uri: Uri): Boolean {
         val bitmap = runCatching { decode(context, uri) }.getOrNull() ?: return false
-        photoFile(context).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        cached = null
+        // Ghi ra tep tam roi doi ten, de luong khac khong doc phai anh ghi do
+        val temp = File(context.filesDir, "wallpaper.tmp")
+        temp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        synchronized(this) {
+            if (!temp.renameTo(photoFile(context))) return false
+            cached = null
+            cachedColors = null
+            prefs(context).edit { remove("colorStamp") }
+        }
         return true
     }
 
@@ -128,7 +166,7 @@ object Wallpaper {
     private fun blur(source: Bitmap): Bitmap {
         val width = 120
         val height = maxOf(1, source.height * width / source.width)
-        val small = source.scale(width, height).copy(Bitmap.Config.ARGB_8888, true)
+        val small = editable(source.scale(width, height))
         var pixels = IntArray(width * height).also { small.getPixels(it, 0, width, 0, 0, width, height) }
         repeat(3) {
             pixels = box(pixels, width, height, 1, 0)
@@ -137,6 +175,10 @@ object Wallpaper {
         small.setPixels(pixels, 0, width, 0, 0, width, height)
         return small
     }
+
+    private fun editable(bitmap: Bitmap) =
+        if (bitmap.isMutable && bitmap.config == Bitmap.Config.ARGB_8888) bitmap
+        else bitmap.copy(Bitmap.Config.ARGB_8888, true)
 
     private fun box(source: IntArray, width: Int, height: Int, stepX: Int, stepY: Int): IntArray {
         val radius = 3
@@ -157,32 +199,56 @@ object Wallpaper {
         }
     }
 
+    /** Mau cua hinh nen dang chon; chi nap anh khi chua tung tinh cho hinh nay. */
+    @Synchronized
+    private fun colors(context: Context): Colors? {
+        val key = effective(context)
+        if (key == AUTO) return null
+        if (installedAt == 0L) {
+            // Cap nhat app co the doi hinh ve san nen tinh lai
+            installedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+        }
+        val photo = if (key == PHOTO) photoFile(context).lastModified() else 0L
+        val stamp = "$key:$installedAt:$photo"
+        cachedColors?.let { if (it.stamp == stamp) return it }
+        val store = prefs(context)
+        if (store.getString("colorStamp", null) == stamp) {
+            val bands = IntArray(3) { store.getInt("tone$it", 0) }
+            return Colors(stamp, bands, store.getInt("autoColor", Color.WHITE)).also { cachedColors = it }
+        }
+        val soft = current(context)?.soft ?: return null
+        val result = Colors(stamp, tones(soft), photoColor(soft))
+        store.edit {
+            putString("colorStamp", stamp)
+            result.bands.forEachIndexed { index, color -> putInt("tone$index", color) }
+            putInt("autoColor", result.text)
+        }
+        return result.also { cachedColors = it }
+    }
+
     /**
      * Ba tong mau (tren, giua, duoi) cua hinh nen. Hop thoai va widget deu to bang bo mau nay thay vi cat
      * mot mang hinh, nho vay cac khung to nho khac nhau van dong bo va chu khong de len hoa tiet.
      */
-    private fun tones(context: Context): IntArray? {
-        val soft = current(context)?.soft ?: return null
-        return IntArray(3) { band ->
-            val from = soft.height * band / 3
-            val to = soft.height * (band + 1) / 3
-            var r = 0L
-            var g = 0L
-            var b = 0L
-            for (y in from until to) for (x in 0 until soft.width) {
-                val pixel = soft.getPixel(x, y)
-                r += Color.red(pixel)
-                g += Color.green(pixel)
-                b += Color.blue(pixel)
-            }
-            val count = maxOf(1, (to - from) * soft.width)
-            Color.rgb((r / count).toInt(), (g / count).toInt(), (b / count).toInt())
+    private fun tones(soft: Bitmap) = IntArray(3) { band ->
+        val from = soft.height * band / 3
+        val to = soft.height * (band + 1) / 3
+        var r = 0L
+        var g = 0L
+        var b = 0L
+        for (y in from until to) for (x in 0 until soft.width) {
+            val pixel = soft.getPixel(x, y)
+            r += Color.red(pixel)
+            g += Color.green(pixel)
+            b += Color.blue(pixel)
         }
+        val count = maxOf(1, (to - from) * soft.width)
+        Color.rgb((r / count).toInt(), (g / count).toInt(), (b / count).toInt())
     }
 
     /** Nen hop thoai cung tong voi hinh nen; null la giu kieu mac dinh. */
     fun panelDrawable(context: Context): Drawable? {
-        val colors = tones(context) ?: return null
+        val colors = colors(context)?.bands ?: return null
         // Kieu kinh nhin xuyen xuong app (da lam nhoe nen chu phia sau khong roi); con lai thi dac
         val alpha = when (WeatherRepository(context).style.takeIf { Build.VERSION.SDK_INT >= 31 }) {
             UiStyle.CLEAR -> 140
@@ -194,7 +260,7 @@ object Wallpaper {
 
     /** Nen widget ve san theo ti le widget, vi widget khong tu ve nen duoc. */
     fun widgetPicture(context: Context, widthDp: Int, heightDp: Int): Bitmap? {
-        val colors = tones(context) ?: return null
+        val colors = colors(context)?.bands ?: return null
         val width = 360 // du net ma van nhe, widget chi duoc gui anh nho
         val height = (width * heightDp / widthDp.coerceAtLeast(1)).coerceIn(90, 640)
         val alpha = when (WeatherRepository(context).style) {
@@ -223,7 +289,8 @@ object Wallpaper {
      * Lay sac trung binh cua nua tren anh nen (cho chu nam) roi chon mau sang noi len: nen do, cam, nau
      * thi vang; nen khac thi sac doi dien, pha nhat. Anh gan nhu xam hoac nen theo thoi tiet thi chu trang.
      */
-    fun autoColor(context: Context): Int = Palette.holidays[effective(context)]?.text ?: photoColor(context)
+    fun autoColor(context: Context): Int =
+        Palette.holidays[effective(context)]?.text ?: colors(context)?.text ?: Color.WHITE
 
     /** Bo mau cua ngay le dang hien; null neu khong phai nen le hoac nguoi dung tu chon mau chu. */
     private fun palette(context: Context): Palette? =
@@ -233,8 +300,7 @@ object Wallpaper {
 
     fun festivalColor(context: Context): Int = palette(context)?.festival ?: CalendarTab.FESTIVAL
 
-    private fun photoColor(context: Context): Int {
-        val soft = current(context)?.soft ?: return Color.WHITE
+    private fun photoColor(soft: Bitmap): Int {
         var r = 0
         var g = 0
         var b = 0
@@ -274,25 +340,33 @@ object Wallpaper {
      * luong khong khi) thi de yen. Luoi lich tu to mau nen bo qua.
      */
     fun tint(view: View, color: Int) {
-        if (view.id == R.id.monthGrid || view.id == R.id.colorWhite) return
+        // Ham nay chay truoc moi khung hinh. Nhanh dang an thi bo qua: luc hien lai se co khung hinh moi
+        // va duoc to truoc khi ve
+        if (view.visibility != View.VISIBLE || view.id == R.id.monthGrid || view.id == R.id.colorWhite) return
         if (view is TextView && view !is EditText) {
             val saved = view.getTag(R.id.originalColor)
             if (saved != KEEP_COLOR) {
                 val current = view.currentTextColor
-                val pair = saved as? Pair<*, *>
+                val known = saved as? Tinted
                 // Mau hien tai khong phai mau minh da to nghia la man hinh vua dat mau moi
-                val original = if (pair != null && pair.second == current) pair.first as Int else current
+                val original = if (known != null && known.target == current) known.original else current
                 if (original and 0xFFFFFF == 0xFFFFFF) {
                     // Do mo cua chu goc nhan voi do mo cua mau da chon
                     val alpha = Color.alpha(original) * Color.alpha(color) / 255
                     val target = (color and 0xFFFFFF) or (alpha shl 24)
                     if (target != current) view.setTextColor(target)
-                    view.setTag(R.id.originalColor, original to target)
+                    if (known == null) view.setTag(R.id.originalColor, Tinted(original, target))
+                    else {
+                        known.original = original
+                        known.target = target
+                    }
                 }
             }
         }
-        if (view is ViewGroup) (0 until view.childCount).forEach { tint(view.getChildAt(it), color) }
+        if (view is ViewGroup) for (index in 0 until view.childCount) tint(view.getChildAt(index), color)
     }
+
+    private class Tinted(var original: Int, var target: Int)
 
     /** Gan vao view de khong bi [tint] doi mau. */
     const val KEEP_COLOR = "keep"
@@ -315,7 +389,7 @@ object Wallpaper {
         if (Color.alpha(fill) >= 140 && Color.luminance(fill) >= 0.35f) Color.parseColor("#1F2440") else Color.WHITE
 
     /** Ma tran phu kin [width]x[height] ma khong meo anh. */
-    fun cover(bitmap: Bitmap, width: Float, height: Float) = Matrix().apply {
+    fun cover(bitmap: Bitmap, width: Float, height: Float, into: Matrix = Matrix()) = into.apply {
         val scale = maxOf(width / bitmap.width, height / bitmap.height)
         setScale(scale, scale)
         postTranslate((width - bitmap.width * scale) / 2, (height - bitmap.height * scale) / 2)
@@ -332,14 +406,28 @@ class PanelDrawable(private val colors: IntArray, private val radius: Float, pri
         strokeWidth = maxOf(1.5f, radius / 22)
     }
 
+    private val area = RectF()
+
     override fun draw(canvas: Canvas) {
-        val area = RectF(bounds)
+        if (border.shader == null) prepare()
+        area.set(bounds)
+        canvas.drawRoundRect(area, radius, radius, fill)
+        area.inset(border.strokeWidth / 2, border.strokeWidth / 2)
+        canvas.drawRoundRect(area, radius, radius, border)
+    }
+
+    override fun onBoundsChange(bounds: android.graphics.Rect) {
+        border.shader = null
+    }
+
+    // Chi tao lai dai mau khi khung doi kich thuoc
+    private fun prepare() {
+        area.set(bounds)
         fill.shader = LinearGradient(
             area.left, area.top, area.left, area.bottom,
             colors.map { Color.argb(opacity, Color.red(it), Color.green(it), Color.blue(it)) }.toIntArray(),
             null, Shader.TileMode.CLAMP
         )
-        canvas.drawRoundRect(area, radius, radius, fill)
         area.inset(border.strokeWidth / 2, border.strokeWidth / 2)
         // Vien sang o hai goc doi dien nhu cac tam kinh trong app
         border.shader = LinearGradient(
@@ -347,7 +435,6 @@ class PanelDrawable(private val colors: IntArray, private val radius: Float, pri
             intArrayOf(Color.argb(150, 255, 255, 255), Color.argb(30, 255, 255, 255), Color.argb(100, 255, 255, 255)),
             null, Shader.TileMode.CLAMP
         )
-        canvas.drawRoundRect(area, radius, radius, border)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -404,11 +491,13 @@ fun Dialog.blurBehind() {
 }
 
 /** Nen anh cho kieu thuong va may khong ho tro kinh long. */
-class PictureDrawable(private val bitmap: Bitmap) : Drawable() {
+class PictureDrawable(val bitmap: Bitmap) : Drawable() {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val matrix = Matrix()
 
-    override fun draw(canvas: Canvas) =
-        canvas.drawBitmap(bitmap, Wallpaper.cover(bitmap, bounds.width().toFloat(), bounds.height().toFloat()), paint)
+    override fun draw(canvas: Canvas) = canvas.drawBitmap(
+        bitmap, Wallpaper.cover(bitmap, bounds.width().toFloat(), bounds.height().toFloat(), matrix), paint
+    )
 
     override fun setAlpha(alpha: Int) {
         paint.alpha = alpha

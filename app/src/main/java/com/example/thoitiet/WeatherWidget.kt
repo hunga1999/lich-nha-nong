@@ -5,10 +5,16 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.util.Log
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -16,6 +22,39 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
+
+/**
+ * Mot luong duy nhat de ve ca hai widget: khong chan man hinh, va cac lan cap nhat xep hang nen lan sau
+ * khong bi lan truoc ghi de.
+ */
+internal object WidgetThread {
+    @Volatile
+    private var thread: Thread? = null
+    private val executor = Executors.newSingleThreadExecutor { task -> Thread(task, "widget").also { thread = it } }
+
+    /** Goi tu luong chinh thi xep hang roi ve ngay; goi tu luong nen (worker) thi cho ve xong. */
+    fun run(work: () -> Unit) {
+        if (Thread.currentThread() === thread) return work()
+        val task = executor.submit { safely(work) }
+        if (Looper.myLooper() != Looper.getMainLooper()) task.get()
+    }
+
+    /** Cho BroadcastReceiver: [pending] giu tien trinh song den khi ve xong. */
+    fun receive(pending: BroadcastReceiver.PendingResult?, work: () -> Unit) {
+        executor.execute {
+            try {
+                safely(work)
+            } finally {
+                pending?.finish()
+            }
+        }
+    }
+
+    private fun safely(work: () -> Unit) {
+        runCatching(work).onFailure { Log.w("ThoiTiet", "Khong ve duoc widget", it) }
+    }
+}
 
 class WeatherWidget : AppWidgetProvider() {
 
@@ -23,6 +62,7 @@ class WeatherWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { manager.updateAppWidget(it, render(context, manager, it)) }
         scheduleMidnight(context)
+        scheduleStale(context)
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
@@ -35,17 +75,41 @@ class WeatherWidget : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        WidgetThread.receive(pending) { handle(context, intent) }
+    }
+
+    private fun handle(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_NEW_DAY, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 updateAll(context)
                 scheduleMidnight(context)
             }
+            ACTION_STALE -> updateAll(context)
             else -> super.onReceive(context, intent)
         }
     }
 
     companion object {
         private const val ACTION_NEW_DAY = "com.example.thoitiet.NEW_DAY"
+        private const val ACTION_STALE = "com.example.thoitiet.WEATHER_STALE"
+
+        /** Qua chung nay thi du lieu coi la cu va widget ghi ro. */
+        private const val STALE_AFTER = 3 * 60 * 60 * 1000L
+
+        /** Mat mang thi khong co ai ve lai widget, nen hen san luc du lieu thanh cu. */
+        private fun scheduleStale(context: Context) {
+            val updatedAt = WeatherRepository(context).cached()?.updatedAt ?: return
+            val time = updatedAt + STALE_AFTER + 1000
+            if (time <= System.currentTimeMillis()) return
+            val redraw = PendingIntent.getBroadcast(
+                context, 3,
+                Intent(context, WeatherWidget::class.java).setAction(ACTION_STALE),
+                PendingIntent.FLAG_IMMUTABLE
+            )
+            context.getSystemService(AlarmManager::class.java)
+                .setWindow(AlarmManager.RTC, time, 600_000, redraw)
+        }
 
         /** Thu trong tuan duoc ghi san bang tieng Viet nen phai ve lai khi sang ngay moi. */
         private fun scheduleMidnight(context: Context) {
@@ -80,9 +144,13 @@ class WeatherWidget : AppWidgetProvider() {
         }
 
         fun updateAll(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
-            ids.forEach { manager.updateAppWidget(it, render(context, manager, it)) }
+            val app = context.applicationContext
+            WidgetThread.run {
+                val manager = AppWidgetManager.getInstance(app)
+                val ids = manager.getAppWidgetIds(ComponentName(app, WeatherWidget::class.java))
+                ids.forEach { manager.updateAppWidget(it, render(app, manager, it)) }
+                if (ids.isNotEmpty()) scheduleStale(app)
+            }
         }
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
@@ -118,8 +186,22 @@ class WeatherWidget : AppWidgetProvider() {
                 views.setTextViewText(R.id.widgetDesc, WeatherCodes.text(weather.code))
                 views.setImageViewResource(R.id.widgetIcon, WeatherCodes.icon(weather.code, weather.isDay))
                 val air = weather.air
-                views.setTextViewText(R.id.widgetAqi, air?.let { "AQI ${it.aqi} · ${it.level}" } ?: "")
-                if (air != null) views.setTextColor(R.id.widgetAqi, air.color)
+                val aqi = air?.let { "AQI ${it.aqi} · ${it.level}" } ?: ""
+                if (System.currentTimeMillis() - weather.updatedAt <= STALE_AFTER) {
+                    views.setTextViewText(R.id.widgetAqi, aqi)
+                    if (air != null) views.setTextColor(R.id.widgetAqi, air.color)
+                } else {
+                    // Ghi chu dung truoc de neu bi cat thi cat phan AQI
+                    val time = SimpleDateFormat("HH:mm dd/MM", Locale.US).format(Date(weather.updatedAt))
+                    val line = SpannableStringBuilder("Số liệu cũ, cập nhật $time")
+                    if (air != null) {
+                        line.append(" · ")
+                        val start = line.length
+                        line.append(aqi)
+                        line.setSpan(ForegroundColorSpan(air.color), start, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                    views.setTextViewText(R.id.widgetAqi, line)
+                }
             }
             // Chieu cao that (dp, man hinh doc) khac nhau tuy may; 0 la launcher khong bao
             val height = manager.getAppWidgetOptions(id)
@@ -147,7 +229,7 @@ class WeatherWidget : AppWidgetProvider() {
             size(R.id.widgetAqi, 11f, 11f, 13f)
 
             // So dong loi nhac con du cho sau phan tren, dong AQI va le
-            val scale = context.resources.configuration.fontScale
+            val scale = context.applicationContext.resources.configuration.fontScale
             val full = if (large) intArrayOf(76, 88, 92)[tier] else intArrayOf(75, 93, 108)[tier] * zoom
             val top = full.toFloat() - if (hasCalendar) intArrayOf(8, 8, 10)[tier] else 0
             val line = intArrayOf(16, 16, 20)[tier] * zoom

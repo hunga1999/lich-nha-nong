@@ -1,7 +1,7 @@
 package com.example.thoitiet
 
 /**
- * Bo mau mac dinh di kem tung hinh nen ngay le, chi dung khi mau chu de "Tu dong".
+ * Bo mau mac dinh di kem tung hinh nen ve san (ngay le va phong canh), chi dung khi mau chu de "Tu dong".
  * [text] chu chinh, [weekend] thu 7 va chu nhat, [today] vong hom nay,
  * [holiday] so ngay le duoc nghi, [festival] so ngay le thuong.
  */
@@ -34,6 +34,36 @@ class Palette(val text: Int, val weekend: Int, val today: Int, val holiday: Int,
             "teacher" to of(0xF4F8E8, 0xFFD98A, 0xFFC857, 0xFF9E8A, 0xA7F0E4),
             // Tuyet, cay thong, qua chau do
             "christmas" to of(0xF1F8FF, 0xFF8A80, 0xE53935, 0xFFD54F, 0xA5D6A7),
+            // Vinh Ha Long: nuoc ngoc, buom nau do
+            "halong" to of(0xEFFFF9, 0xFFD98A, 0xFF9B6A, 0xFFB4A2, 0xA8F0E0),
+            // Thap Rua: nga voi, hoa phuong
+            "turtle" to of(0xFFF9EC, 0xFFC978, 0xFF7F5C, 0xFFB7A8, 0xC4ECC0),
+            // Chua Mot Cot: go son va sen hong
+            "pagoda" to of(0xFFF3E6, 0xFFD08A, 0xF48FB1, 0xFFAB91, 0xB8E6D0),
+            // Hue: ngoi hoang luu ly, troi tim
+            "hue" to of(0xFFF0D6, 0xFFD15C, 0xFFC233, 0xFF9E8A, 0xCDE3FF),
+            // Hoi An: den long vang
+            "hoian" to of(0xFFEBC2, 0xFFC857, 0xFF9F43, 0xFF8A75, 0x9FE6D8),
+            // Trang An: xanh nui da
+            "trangan" to of(0xF2FFEE, 0xFFE08A, 0xFFB74D, 0xFFB09C, 0xB2EBF2),
+            // Sa Pa: lua ruong bac thang
+            "sapa" to of(0xFFF3E2, 0xFFDA6A, 0xF5C542, 0xFFB0A0, 0xD4EDA0),
+            // Fansipan: binh minh tren bien may
+            "fansipan" to of(0xFFF1EA, 0xFFCC80, 0xFF8A65, 0xFFAFC0, 0xB3E5FC),
+            // Cau Vang
+            "bridge" to of(0xFFF8E6, 0xFFD54F, 0xFFC107, 0xFFAB91, 0xC5E1A5),
+            // Mui Ne: cat vang, bien xanh
+            "muine" to of(0xFFFBEA, 0xFFD180, 0xFF9800, 0xFFAB91, 0xB3F0FF),
+            // Cho noi: trai cay
+            "market" to of(0xFFF8E2, 0xFFCF5C, 0xFF8A3D, 0xFF9EAE, 0xC8F2A6),
+            // Lua chin
+            "paddy" to of(0xFFF6D5, 0xFFD740, 0xFFC400, 0xFFAB91, 0xD7F0A8),
+            // Dam sen
+            "lotus" to of(0xF0FFF6, 0xFFC1D6, 0xFF80AB, 0xFFB199, 0xA7F0E4),
+            // Chieu que: hoang hon
+            "buffalo" to of(0xFFEBD0, 0xFFC46B, 0xFF9F43, 0xFF9E9E, 0xBFE3FF),
+            // Cong lang: tre xanh, ngoi do
+            "gate" to of(0xFFF8E0, 0xFFD66B, 0xFF8A50, 0xFFB0A0, 0xC9F0B0),
         )
     }
 }
