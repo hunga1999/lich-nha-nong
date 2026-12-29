@@ -32,6 +32,12 @@
 - Hình nền theo thời tiết, hình vẽ sẵn hoặc ảnh của bạn
 - Tự đổi nền dịp Tết, Giỗ Tổ, 30/4 – 1/5, 2/9, Trung thu, Vu lan, Tết Dương lịch, Valentine, 8/3, 20/10, 1/6, 20/11 và Giáng sinh (tắt được)
 
+## Cài đặt
+
+1. Trên điện thoại, mở trang [bản phát hành mới nhất](https://github.com/hunga1999/thoi-tiet-android/releases/latest) và tải file `.apk`.
+2. Mở file vừa tải. Nếu máy hỏi, cho phép trình duyệt cài ứng dụng không rõ nguồn gốc.
+3. Bấm **Cài đặt**, mở app và cho phép quyền vị trí.
+
 ## Yêu cầu
 
 - Android 8.0 (API 26) trở lên
@@ -62,3 +68,7 @@ Nếu đường dẫn dự án có dấu tiếng Việt và build hoặc test b�
 ## Dữ liệu
 
 Dữ liệu thời tiết từ [open-meteo.com](https://open-meteo.com). Âm lịch tính theo thuật toán của Hồ Ngọc Đức (múi giờ +7).
+
+## Giấy phép
+
+Mã nguồn mở theo giấy phép [MIT](LICENSE).
