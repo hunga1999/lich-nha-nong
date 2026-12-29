@@ -10,9 +10,9 @@ android {
         applicationId = "com.example.thoitiet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         // Trang thong tin ung dung cua Android hien phien ban, nen ghi kem ten tac gia
-        versionName = "1.0 · Nguyễn Đức Hưng"
+        versionName = "1.1 · Nguyễn Đức Hưng"
     }
     buildTypes {
         release {
