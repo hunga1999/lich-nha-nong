@@ -63,6 +63,21 @@ class WeatherWidget : AppWidgetProvider() {
                 .setWindow(AlarmManager.RTC, midnight, 600_000, redraw)
         }
 
+        /** Dang dung hinh nen thi widget hien dung hinh do thay cho nen mau theo thoi tiet. */
+        fun showPicture(
+            context: Context, manager: AppWidgetManager, id: Int, views: RemoteViews,
+            root: Int, image: Int, fallbackHeight: Int
+        ) {
+            val options = manager.getAppWidgetOptions(id)
+            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 320
+            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: fallbackHeight
+            val picture = Wallpaper.widgetPicture(context, width, height)
+            views.setViewVisibility(image, if (picture == null) View.GONE else View.VISIBLE)
+            if (picture == null) return
+            views.setImageViewBitmap(image, picture)
+            views.setInt(root, "setBackgroundResource", 0)
+        }
+
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
@@ -86,6 +101,7 @@ class WeatherWidget : AppWidgetProvider() {
                 R.id.widgetRoot, "setBackgroundResource",
                 WeatherCodes.widgetBackground(weather?.code ?: 0, weather?.isDay ?: true, repository.style)
             )
+            showPicture(context, manager, id, views, R.id.widgetRoot, R.id.widgetPicture, 160)
             if (weather == null) {
                 views.setTextViewText(R.id.widgetPlace, context.getString(R.string.widget_empty))
             } else {

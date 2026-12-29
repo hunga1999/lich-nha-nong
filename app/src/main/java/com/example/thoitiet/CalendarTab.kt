@@ -175,6 +175,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             }
             .setNegativeButton("Hủy", null)
             .show()
+            .themed()
     }
 
     private class Preset(val label: String, val name: String, val solar: Boolean, val yearly: Boolean)
@@ -213,7 +214,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             val lines = events.map { (event, days) -> "${event.name}\n${event.dateLabel} · ${countdown(days)}" }
             builder.setItems(lines.toTypedArray()) { _, index -> eventActions(events[index].first) }
         }
-        builder.show()
+        builder.show().themed()
     }
 
     private fun eventActions(event: LunarEvent) {
@@ -224,6 +225,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             .setNegativeButton("Xóa") { _, _ -> confirmRemove(event) }
             .setNeutralButton("Quay lại") { _, _ -> showEvents() }
             .show()
+            .themed()
     }
 
     private fun confirmRemove(event: LunarEvent) {
@@ -236,6 +238,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             }
             .setNegativeButton("Giữ lại") { _, _ -> showEvents() }
             .show()
+            .themed()
     }
 
     private fun pickMonth() {
@@ -268,6 +271,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             .setNegativeButton("Hủy", null)
             .setNeutralButton("Hôm nay") { _, _ -> root.findViewById<View>(R.id.goToday).performClick() }
             .show()
+            .themed()
     }
 
     fun move(months: Int) {

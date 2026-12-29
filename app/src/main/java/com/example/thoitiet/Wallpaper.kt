@@ -1,19 +1,27 @@
 package com.example.thoitiet
 
+import android.app.Dialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.ImageDecoder
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.InsetDrawable
 import android.net.Uri
 import android.os.Build
+import android.view.View
 import androidx.core.content.edit
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import java.io.File
 import java.util.Calendar
@@ -134,6 +142,33 @@ object Wallpaper {
         }
     }
 
+    /** Anh nen cho hop thoai va widget: kinh mo dung ban lam nhoe, toi them mot lop de chu nho van ro. */
+    fun panel(context: Context): Bitmap? {
+        val picture = current(context) ?: return null
+        return if (WeatherRepository(context).style == UiStyle.FROST) picture.soft else picture.sharp
+    }
+
+    /** Nen hop thoai: kieu kinh thi la tam kinh that, kieu thuong thi la hinh nen; null la giu mac dinh. */
+    fun panelDrawable(host: View): Drawable? {
+        val style = WeatherRepository(host.context).style
+        if (Build.VERSION.SDK_INT >= 33 && style != UiStyle.NORMAL) return Glass.dialog(host, style)
+        val bitmap = panel(host.context) ?: return null
+        return RoundedPictureDrawable(bitmap, 28 * host.resources.displayMetrics.density)
+    }
+
+    /** Anh nen cat san theo ti le widget va bo goc, vi widget khong tu ve nen duoc. */
+    fun widgetPicture(context: Context, widthDp: Int, heightDp: Int): Bitmap? {
+        val source = panel(context) ?: return null
+        val width = 360 // du net ma van nhe, widget chi duoc gui anh nho
+        val height = (width * heightDp / widthDp.coerceAtLeast(1)).coerceIn(90, 640)
+        val result = createBitmap(width, height)
+        val style = WeatherRepository(context).style
+        val drawable = RoundedPictureDrawable(source, 28f * width / widthDp.coerceAtLeast(1), style)
+        drawable.setBounds(0, 0, width, height)
+        drawable.draw(Canvas(result))
+        return result
+    }
+
     /** Ma tran phu kin [width]x[height] ma khong meo anh. */
     fun cover(bitmap: Bitmap, width: Float, height: Float) = Matrix().apply {
         val scale = maxOf(width / bitmap.width, height / bitmap.height)
@@ -142,6 +177,75 @@ object Wallpaper {
     }
 
     private const val MAX = 1600
+}
+
+/** Hinh nen phu kin mot khung bo goc, toi them va co vien, dung cho hop thoai va widget. */
+class RoundedPictureDrawable(
+    private val bitmap: Bitmap,
+    private val radius: Float,
+    /** Kieu kinh thi anh trong suot mot phan de thay man hinh chinh, kem vet phan sang. */
+    private val look: UiStyle = UiStyle.NORMAL,
+) : Drawable() {
+    private val picture = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        alpha = when (look) {
+            UiStyle.NORMAL -> 255
+            UiStyle.CLEAR -> 140
+            UiStyle.FROST -> 200
+        }
+    }
+    private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(if (look == UiStyle.NORMAL) 80 else 55, 0, 0, 0)
+    }
+    private val shine = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = maxOf(1f, radius / 28)
+        color = Color.argb(90, 255, 255, 255)
+    }
+
+    override fun draw(canvas: Canvas) {
+        val area = RectF(bounds)
+        picture.shader.setLocalMatrix(Wallpaper.cover(bitmap, area.width(), area.height()).apply {
+            postTranslate(area.left, area.top)
+        })
+        canvas.drawRoundRect(area, radius, radius, picture)
+        canvas.drawRoundRect(area, radius, radius, shade)
+        if (look != UiStyle.NORMAL) {
+            // Lop sua cua kinh mo, roi vet sang chay tu goc tren xuong
+            val milk = if (look == UiStyle.FROST) 30 else 0
+            shine.shader = LinearGradient(
+                area.left, area.top, area.left + area.width() * 0.35f, area.bottom,
+                intArrayOf(Color.argb(milk + 75, 255, 255, 255), Color.argb(milk, 255, 255, 255), Color.argb(milk + 30, 255, 255, 255)),
+                floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.drawRoundRect(area, radius, radius, shine)
+            border.strokeWidth = maxOf(2f, radius / 16)
+            border.color = Color.argb(170, 255, 255, 255)
+        }
+        area.inset(border.strokeWidth / 2, border.strokeWidth / 2)
+        canvas.drawRoundRect(area, radius, radius, border)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        picture.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        picture.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** Goi sau show(): doi nen hop thoai theo hinh nen dang hien; nen theo thoi tiet thi giu kieu mac dinh. */
+fun <T : Dialog> T.themed(): T {
+    val window = window ?: return this
+    val density = context.resources.displayMetrics.density
+    val background = Wallpaper.panelDrawable(window.decorView) ?: return this
+    window.setBackgroundDrawable(InsetDrawable(background, (16 * density).toInt()))
+    return this
 }
 
 /** Nen anh cho kieu thuong va may khong ho tro kinh long. */

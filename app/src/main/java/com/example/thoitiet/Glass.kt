@@ -61,6 +61,12 @@ object Glass {
         }
     }
 
+    /** Tam kinh cho hop thoai: nam o cua so rieng nen lay vi tri theo man hinh de nen khop voi app phia sau. */
+    @RequiresApi(33)
+    fun dialog(host: View, style: UiStyle): Drawable = GlassDrawable(
+        host, palette, if (style == UiStyle.FROST) Kind.FROST else Kind.CLEAR, onScreen = true
+    )
+
     /** Cuon hoac truot lam tam kinh doi cho thi ve lai de phan nen nhin xuyen qua khop vi tri moi. */
     fun follow(root: View) {
         if (!supported) return
@@ -113,6 +119,7 @@ class GlassDrawable(
     var palette: IntArray,
     private val kind: Glass.Kind,
     private val raised: Boolean = false,
+    private val onScreen: Boolean = false,
 ) : Drawable() {
     private val shader = RuntimeShader(SHADER)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.shader = shader }
@@ -129,15 +136,17 @@ class GlassDrawable(
     override fun draw(canvas: Canvas) {
         // Shader chi ve duoc tren canvas co tang toc phan cung
         if (!canvas.isHardwareAccelerated) return
-        host.getLocationInWindow(location)
-        drawnX = location[0]
-        drawnY = location[1]
+        if (onScreen) host.getLocationOnScreen(location) else host.getLocationInWindow(location)
+        drawnX = location[0] + bounds.left
+        drawnY = location[1] + bounds.top
         val width = bounds.width().toFloat()
         val height = bounds.height().toFloat()
         val density = host.resources.displayMetrics.density
         val radius = if (kind == Glass.Kind.BACKDROP) 0f else minOf(28 * density, width / 2, height / 2)
-        val window = host.rootView
-        shader.setFloatUniform("window", window.width.toFloat(), window.height.toFloat())
+        val screen = host.resources.displayMetrics
+        val windowWidth = (if (onScreen) screen.widthPixels else host.rootView.width).toFloat()
+        val windowHeight = (if (onScreen) screen.heightPixels else host.rootView.height).toFloat()
+        shader.setFloatUniform("window", windowWidth, windowHeight)
         shader.setFloatUniform("origin", drawnX.toFloat(), drawnY.toFloat())
         shader.setFloatUniform("size", width, height)
         shader.setFloatUniform("radius", radius)
@@ -156,9 +165,13 @@ class GlassDrawable(
         }
         shader.setInputShader("photo", BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
             filterMode = BitmapShader.FILTER_MODE_LINEAR
-            setLocalMatrix(Wallpaper.cover(bitmap, window.width.toFloat(), window.height.toFloat()))
+            setLocalMatrix(Wallpaper.cover(bitmap, windowWidth, windowHeight))
         })
+        // Hop thoai co le quanh tam kinh nen phai ve dung cho cua bounds
+        canvas.save()
+        canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
         canvas.drawRoundRect(0f, 0f, width, height, radius, radius, paint)
+        canvas.restore()
     }
 
     override fun setAlpha(alpha: Int) {

@@ -106,6 +106,8 @@ class MainActivity : ComponentActivity() {
 
     /** Ve lai giao dien theo hinh nen dang hien. */
     private fun applyWallpaper() {
+        WeatherWidget.updateAll(this)
+        CalendarWidget.updateAll(this)
         applyStyle()
         render()
         highlightTabs()
@@ -319,6 +321,7 @@ class MainActivity : ComponentActivity() {
             }
             .setNegativeButton("Để sau", null)
             .show()
+            .themed()
     }
 
     private fun updatePermissionButton() {
@@ -378,6 +381,7 @@ class MainActivity : ComponentActivity() {
                 }
                 .setNegativeButton("Hủy", null)
                 .show()
+                .themed()
         }
 
         val time = findViewById<TextView>(R.id.notifyTime)
@@ -398,6 +402,7 @@ class MainActivity : ComponentActivity() {
             dialog.setButton(DialogInterface.BUTTON_POSITIVE, "Lưu", dialog)
             dialog.setButton(DialogInterface.BUTTON_NEGATIVE, "Hủy", dialog)
             dialog.show()
+            dialog.themed()
         }
     }
 
@@ -419,6 +424,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             .show()
+            .themed()
     }
 
     private fun showCurrent() {
@@ -460,6 +466,7 @@ class MainActivity : ComponentActivity() {
             .setPositiveButton("Tìm") { _, _ -> findPlace(input.text.toString().trim()) }
             .setNegativeButton("Hủy", null)
             .show()
+            .themed()
     }
 
     private fun findPlace(query: String) {
@@ -477,6 +484,7 @@ class MainActivity : ComponentActivity() {
                     showPlace(found[index])
                 }
                 .show()
+                .themed()
         }
     }
 
@@ -646,6 +654,7 @@ class MainActivity : ComponentActivity() {
                 pinWidget(if (index == 0) WeatherWidget::class.java else CalendarWidget::class.java)
             }
             .show()
+            .themed()
     }
 
     private fun pinWidget(widget: Class<*>) {
@@ -682,7 +691,9 @@ class MainActivity : ComponentActivity() {
     private fun showDay(day: Day) {
         val view = layoutInflater.inflate(R.layout.dialog_day, null) as ViewGroup
         val style = repository.style
-        view.setBackgroundResource(WeatherCodes.background(day.code, true, style))
+        val panel = Wallpaper.panelDrawable(view)
+        if (panel == null) view.setBackgroundResource(WeatherCodes.background(day.code, true, style))
+        else view.background = panel
         applyCards(view, style, liquid = false)
         // Bo goc hop chi tiet
         view.outlineProvider = object : ViewOutlineProvider() {

@@ -31,14 +31,14 @@ class CalendarWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         // Widget thoi tiet an dong am lich khi co widget nay
         WeatherWidget.updateAll(context)
-        ids.forEach { manager.updateAppWidget(it, render(context, isCompact(manager, it))) }
+        ids.forEach { manager.updateAppWidget(it, render(context, manager, it)) }
         scheduleMidnight(context)
     }
 
     // Keo widget nho lai hoac to ra thi ve lai theo kich thuoc moi
     override fun onAppWidgetOptionsChanged(
         context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle
-    ) = manager.updateAppWidget(id, render(context, isCompact(manager, id)))
+    ) = manager.updateAppWidget(id, render(context, manager, id))
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -188,14 +188,15 @@ class CalendarWidget : AppWidgetProvider() {
         fun updateAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, CalendarWidget::class.java))
-            ids.forEach { manager.updateAppWidget(it, render(context, isCompact(manager, it))) }
+            ids.forEach { manager.updateAppWidget(it, render(context, manager, it)) }
         }
 
         /** Widget thap (duoi khoang 3 o) thi chi hien mot tuan va loi nhac. */
         private fun isCompact(manager: AppWidgetManager, id: Int) =
             manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) in 1..259
 
-        private fun render(context: Context, compact: Boolean): RemoteViews {
+        private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
+            val compact = isCompact(manager, id)
             val views = RemoteViews(context.packageName, R.layout.widget_calendar)
             val repository = WeatherRepository(context)
             val weather = repository.cached()
@@ -203,6 +204,7 @@ class CalendarWidget : AppWidgetProvider() {
                 R.id.calendarRoot, "setBackgroundResource",
                 WeatherCodes.widgetBackground(weather?.code ?: 0, weather?.isDay ?: true, repository.style)
             )
+            WeatherWidget.showPicture(context, manager, id, views, R.id.calendarRoot, R.id.calendarPicture, 320)
 
             val month = Calendar.getInstance().apply {
                 set(Calendar.DAY_OF_MONTH, 1)
