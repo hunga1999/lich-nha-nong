@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dayRoot" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="20sp" android:id="@+id/detailTitle" android:gravity="center" android:fontFamily="sans-serif-medium" />
+        <ImageView android:id="@+id/detailIcon" android:layout_width="96dp" android:layout_height="96dp"
+            android:layout_gravity="center" android:layout_marginTop="8dp" android:importantForAccessibility="no" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="40sp" android:id="@+id/detailTemp" android:gravity="center" android:fontFamily="sans-serif-light" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="16sp" android:id="@+id/detailDesc" android:gravity="center" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="14sp" android:id="@+id/detailStats" android:layout_marginTop="14dp" android:padding="14dp" android:lineSpacingExtra="6dp" android:tag="card" />
+        <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:tag="card" android:scrollbars="none">
+            <LinearLayout android:id="@+id/detailHours" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:padding="6dp" />
+        </HorizontalScrollView>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="15sp" android:id="@+id/detailClose" android:layout_marginTop="14dp" android:gravity="center" android:paddingVertical="12dp" android:text="Đóng" android:fontFamily="sans-serif-medium" android:tag="card" />
+    </LinearLayout>
+</ScrollView>

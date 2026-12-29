@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cellRoot"
+    android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+
+    <LinearLayout android:id="@+id/cellCircle" android:layout_width="38dp" android:layout_height="38dp"
+        android:layout_gravity="center" android:gravity="center" android:orientation="vertical">
+        <TextView android:id="@+id/cellSolar" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:includeFontPadding="false" android:textColor="#FFFFFF" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:shadowColor="#66000000" android:shadowDy="1" android:shadowRadius="4" />
+        <TextView android:id="@+id/cellLunar" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:includeFontPadding="false" android:textColor="#CCFFFFFF" android:textSize="9sp" android:shadowColor="#66000000" android:shadowDy="1" android:shadowRadius="4" />
+    </LinearLayout>
+</FrameLayout>

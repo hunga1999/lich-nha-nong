@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Thời Tiết</string>
+    <string name="widget_empty">Mở app để cấp quyền vị trí</string>
+    <string name="widget_description">Giờ, ngày và thời tiết tại vị trí của bạn</string>
+    <string name="need_location">Cần quyền vị trí để xem thời tiết nơi bạn đang ở. Bấm Làm mới để cấp quyền.</string>
+    <string name="background_title">Cập nhật khi đóng app</string>
+    <string name="background_message">Để widget theo đúng vị trí của bạn khi app đã đóng, hãy chọn Quyền → Vị trí → \"Luôn cho phép\". App chỉ gửi tọa độ tới dịch vụ thời tiết Open-Meteo và dịch vụ tra tên địa điểm của máy.</string>
+    <string name="pin_unsupported">Màn hình chính này không hỗ trợ thêm nhanh. Nhấn giữ màn hình chính → Tiện ích → Thời Tiết.</string>
+    <string name="calendar_widget_label">Lịch âm dương</string>
+    <string name="calendar_widget_description">Lịch tháng âm dương, khoanh tròn ngày cần nhớ</string>
+</resources>

@@ -1,0 +1,326 @@
+package com.example.thoitiet
+
+import android.app.AlertDialog
+import android.graphics.Color
+import android.graphics.Typeface
+import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.widget.EditText
+import android.widget.NumberPicker
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+/** Lich thang duong kem am lich. */
+class CalendarTab(private val root: View, private val repository: WeatherRepository) {
+    private var month = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
+    private var selected = Calendar.getInstance()
+    private val store = LunarEventStore(root.context)
+
+    init {
+        root.findViewById<View>(R.id.showEvents).setOnClickListener { showEvents() }
+        root.findViewById<View>(R.id.monthTitle).setOnClickListener { pickMonth() }
+        root.findViewById<View>(R.id.addEvent).setOnClickListener { addEvent() }
+        root.findViewById<View>(R.id.prevMonth).setOnClickListener { move(-1) }
+        root.findViewById<View>(R.id.nextMonth).setOnClickListener { move(1) }
+        root.findViewById<View>(R.id.goToday).setOnClickListener {
+            selected = Calendar.getInstance()
+            month = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
+            render()
+        }
+    }
+
+    /** Mo dung ngay [date] (yyyy-MM-dd) khi bam tu widget; [add] thi hien luon hop them ngay. */
+    fun show(date: String, add: Boolean) {
+        val time = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(date) ?: return
+        selected = Calendar.getInstance().apply { this.time = time }
+        month = (selected.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }
+        render()
+        if (add) addEvent()
+    }
+
+    /** Hop them ngay; co [editing] thi la sua ngay do, dien san thong tin cu. */
+    private fun addEvent(editing: LunarEvent? = null) {
+        val context = root.context
+        val lunar = LunarCalendar.of(selected)
+        val name = EditText(context).apply {
+            hint = "Tên, ví dụ: Giỗ ông"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        fun picker(label: String, max: Int) = NumberPicker(context).apply {
+            // Du mang du dai cho moi gia tri toi da de doi am/duong khong loi
+            displayedValues = Array(max) { "$label ${it + 1}" }
+            minValue = 1
+            maxValue = max
+        }
+        val day = picker("Ngày", 31)
+        val month = picker("Tháng", 12)
+        val density = context.resources.displayMetrics.density
+        fun choice(label: String) = TextView(context).apply {
+            text = label
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            setBackgroundResource(R.drawable.bg_choice)
+        }
+        val lunarChoice = choice("Âm lịch")
+        val solarChoice = choice("Dương lịch")
+        var solar = editing?.solar ?: false // uu tien am lich
+        fun showDate(isSolar: Boolean) {
+            solar = isSolar
+            lunarChoice.isSelected = !isSolar
+            solarChoice.isSelected = isSolar
+            day.maxValue = if (isSolar) 31 else 30
+            day.value = if (isSolar) selected.get(Calendar.DAY_OF_MONTH) else lunar.day
+            month.value = if (isSolar) selected.get(Calendar.MONTH) + 1 else lunar.month
+        }
+        lunarChoice.setOnClickListener { showDate(false) }
+        solarChoice.setOnClickListener { showDate(true) }
+        val kind = LinearLayout(context).apply {
+            setPadding(0, (12 * density).toInt(), 0, (4 * density).toInt())
+            addView(lunarChoice, LinearLayout.LayoutParams(0, (44 * density).toInt(), 1f))
+            addView(solarChoice, LinearLayout.LayoutParams(0, (44 * density).toInt(), 1f).apply {
+                marginStart = (8 * density).toInt()
+            })
+        }
+        showDate(solar)
+        if (editing != null) {
+            if (editing.name != LunarEvent.DEFAULT_NAME) name.setText(editing.name)
+            day.value = editing.day
+            month.value = editing.month
+        }
+        val pickers = LinearLayout(context).apply {
+            gravity = android.view.Gravity.CENTER
+            addView(day)
+            addView(month)
+        }
+        val padding = (20 * context.resources.displayMetrics.density).toInt()
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, padding / 2, padding, 0)
+            addView(name)
+            addView(kind)
+            addView(pickers)
+        }
+        AlertDialog.Builder(context)
+            .setTitle(if (editing == null) "Thêm ngày cần nhớ" else "Sửa ngày cần nhớ")
+            .setView(content)
+            .setPositiveButton("Lưu") { _, _ ->
+                val title = name.text.toString().trim().ifEmpty { LunarEvent.DEFAULT_NAME }
+                val event = LunarEvent(title, day.value, month.value, solar)
+                if (editing == null) store.add(event) else store.replace(editing, event)
+                eventsChanged()
+            }
+            .setNegativeButton("Hủy", null)
+            .show()
+    }
+
+    private fun eventsChanged() {
+        render()
+        CalendarWidget.updateAll(root.context)
+    }
+
+    private fun countdown(days: Int?) = when (days) {
+        null -> ""
+        0 -> "hôm nay"
+        1 -> "ngày mai"
+        else -> "còn $days ngày"
+    }
+
+    private fun renderEvents() {
+        val count = store.all().size
+        root.findViewById<TextView>(R.id.showEvents).text =
+            if (count == 0) "Danh sách" else "Danh sách ($count)"
+    }
+
+    /** Popup danh sach ngay can nho, gan nhat xep truoc. Cham mot dong de sua hoac xoa. */
+    private fun showEvents() {
+        val context = root.context
+        val events = store.all()
+            .map { it to LunarRules.daysUntil(it) }
+            .sortedBy { it.second ?: Int.MAX_VALUE }
+        val builder = AlertDialog.Builder(context)
+            .setTitle("Ngày cần nhớ")
+            .setPositiveButton("Đóng", null)
+            .setNeutralButton("+ Thêm") { _, _ -> addEvent() }
+        if (events.isEmpty()) {
+            builder.setMessage("Chưa có ngày nào. Bấm “+ Thêm” để tạo.")
+        } else {
+            val lines = events.map { (event, days) -> "${event.name}\n${event.dateLabel} · ${countdown(days)}" }
+            builder.setItems(lines.toTypedArray()) { _, index -> eventActions(events[index].first) }
+        }
+        builder.show()
+    }
+
+    private fun eventActions(event: LunarEvent) {
+        AlertDialog.Builder(root.context)
+            .setTitle(event.title)
+            .setMessage(event.dateLabel)
+            .setPositiveButton("Sửa") { _, _ -> addEvent(event) }
+            .setNegativeButton("Xóa") { _, _ -> confirmRemove(event) }
+            .setNeutralButton("Quay lại") { _, _ -> showEvents() }
+            .show()
+    }
+
+    private fun confirmRemove(event: LunarEvent) {
+        AlertDialog.Builder(root.context)
+            .setMessage("Xóa “${event.name}”?")
+            .setPositiveButton("Xóa") { _, _ ->
+                store.remove(event)
+                eventsChanged()
+                showEvents()
+            }
+            .setNegativeButton("Giữ lại") { _, _ -> showEvents() }
+            .show()
+    }
+
+    private fun pickMonth() {
+        val context = root.context
+        fun picker(min: Int, max: Int, current: Int, label: (Int) -> String) = NumberPicker(context).apply {
+            minValue = min
+            maxValue = max
+            displayedValues = Array(max - min + 1) { label(min + it) }
+            value = current
+        }
+        val monthPicker = picker(1, 12, month.get(Calendar.MONTH) + 1) { "Tháng $it" }
+        val yearPicker = picker(1900, 2100, month.get(Calendar.YEAR)) { "Năm $it" }
+        val content = LinearLayout(context).apply {
+            gravity = android.view.Gravity.CENTER
+            addView(monthPicker)
+            addView(yearPicker)
+        }
+        AlertDialog.Builder(context)
+            .setTitle("Chọn tháng, năm")
+            .setView(content)
+            .setPositiveButton("Xem") { _, _ ->
+                month = Calendar.getInstance().apply {
+                    clear()
+                    set(yearPicker.value, monthPicker.value - 1, 1, 12, 0)
+                }
+                selected = month.clone() as Calendar
+                render()
+                Motion.enter(root.findViewById(R.id.monthGrid), fromY = 16f)
+            }
+            .setNegativeButton("Hủy", null)
+            .setNeutralButton("Hôm nay") { _, _ -> root.findViewById<View>(R.id.goToday).performClick() }
+            .show()
+    }
+
+    fun move(months: Int) {
+        month.add(Calendar.MONTH, months)
+        selected = month.clone() as Calendar
+        render()
+        // Thang moi truot vao tu phia vua bam hoac vuot toi
+        val from = if (months > 0) 60f else -60f
+        Motion.enter(root.findViewById(R.id.monthGrid), fromX = from)
+        Motion.enter(root.findViewById(R.id.monthTitle), fromX = from / 3)
+    }
+
+    private fun key(date: Calendar) = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date.time)
+
+    fun render() {
+        val year = month.get(Calendar.YEAR)
+        val number = month.get(Calendar.MONTH) + 1
+        root.findViewById<TextView>(R.id.monthTitle).text = "Tháng $number, $year  ▾"
+
+        val grid = root.findViewById<LinearLayout>(R.id.monthGrid)
+        grid.removeAllViews()
+        val inflater = LayoutInflater.from(root.context)
+        val events = store.all()
+        val today = key(Calendar.getInstance())
+        val chosen = key(selected)
+        // Tuan bat dau tu Thu Hai
+        val blanks = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
+        val length = month.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val rows = (blanks + length + 6) / 7
+
+        repeat(rows) { rowIndex ->
+            val row = LinearLayout(root.context)
+            repeat(7) { column ->
+                val cell = inflater.inflate(R.layout.item_date, row, false)
+                val day = rowIndex * 7 + column - blanks + 1
+                if (day in 1..length) {
+                    val date = (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) }
+                    val lunar = LunarCalendar.convert(day, number, year)
+                    val solarText = cell.findViewById<TextView>(R.id.solar)
+                    val lunarText = cell.findViewById<TextView>(R.id.lunarDay)
+                    solarText.text = "$day"
+                    // Mung 1 ghi ca thang; mung 1 va ram to vang
+                    lunarText.text = if (lunar.day == 1) "1/${lunar.month}" else "${lunar.day}"
+                    if (lunar.day == 1 || lunar.day == 15) lunarText.setTextColor(GOLD)
+                    if (column >= 5) solarText.setTextColor(GOLD) // T7, CN
+                    if (key(date) == today) cell.setBackgroundResource(R.drawable.ring_today)
+                    if (key(date) == chosen && chosen != today) cell.setBackgroundResource(R.drawable.bg_selected)
+                    Holidays.of(date).firstOrNull()?.let {
+                        solarText.setTextColor(if (it.dayOff) HOLIDAY else FESTIVAL)
+                    }
+                    if (lunar.day == 1 || lunar.day == 15) lunarText.setTypeface(null, Typeface.BOLD)
+                    // Ngay can nho: vien cam manh va cham cam
+                    if (events.any { LunarRules.matches(date, it) }) {
+                        if (key(date) != today && key(date) != chosen) cell.setBackgroundResource(R.drawable.ring_event)
+                        lunarText.append(SpannableString(" ●").apply {
+                            setSpan(ForegroundColorSpan(EVENT), 0, this.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        })
+                    }
+                    if (key(date) == today) {
+                        solarText.setTextColor(Color.WHITE)
+                        lunarText.setTextColor(Color.WHITE)
+                        solarText.setTypeface(null, Typeface.BOLD)
+                    }
+                    cell.setOnClickListener {
+                        selected = date
+                        render()
+                        Motion.enter(root.findViewById(R.id.dateDetail), fromY = 8f)
+                    }
+                    Motion.press(cell)
+                }
+                row.addView(cell)
+            }
+            grid.addView(row)
+        }
+        renderDetail()
+        renderHolidays()
+        renderEvents()
+    }
+
+    /** Danh sach ngay le cua thang dang xem. */
+    private fun renderHolidays() {
+        val lines = (1..month.getActualMaximum(Calendar.DAY_OF_MONTH)).mapNotNull { day ->
+            val date = (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) }
+            Holidays.names(date)?.let { "$day/${month.get(Calendar.MONTH) + 1}  ·  $it" }
+        }
+        val view = root.findViewById<TextView>(R.id.monthHolidays)
+        view.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
+        view.text = "Ngày lễ trong tháng\n" + lines.joinToString("\n")
+    }
+
+    private fun renderDetail() {
+        val day = selected.get(Calendar.DAY_OF_MONTH)
+        val month = selected.get(Calendar.MONTH) + 1
+        val year = selected.get(Calendar.YEAR)
+        val lunar = LunarCalendar.convert(day, month, year)
+        val title = SimpleDateFormat("EEEE, dd/MM/yyyy", Locale("vi", "VN")).format(selected.time)
+        val lines = mutableListOf(title, lunar.full, "Ngày ${LunarCalendar.dayName(day, month, year)}")
+        Holidays.names(selected)?.let { lines += "🎉 $it" }
+        lines += "Giờ hoàng đạo: " + LunarCalendar.luckyHours(day, month, year).joinToString(", ")
+        store.all().filter { LunarRules.matches(selected, it) }.forEach { lines += "⭕ ${it.title}" }
+        // Ngay nam trong du bao thi kem thoi tiet
+        repository.cached()?.days?.firstOrNull { it.date == key(selected) }?.let {
+            lines += "Thời tiết: ${WeatherCodes.text(it.code)}, ${it.min}° / ${it.max}°, mưa ${it.rain}%"
+        }
+        root.findViewById<TextView>(R.id.dateDetail).text = lines.joinToString("\n")
+    }
+
+    private companion object {
+        val GOLD = Color.parseColor("#FFE082")
+        val HOLIDAY = Color.parseColor("#FF8A80")
+        val FESTIVAL = Color.parseColor("#80DEEA")
+        val EVENT = Color.parseColor("#FF8A65")
+    }
+}

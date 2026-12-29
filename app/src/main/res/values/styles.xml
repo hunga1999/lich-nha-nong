@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_day</item>
+        <item name="android:colorAccent">#FFD54F</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+        <item name="android:timePickerDialogTheme">@style/AppDialog</item>
+    </style>
+
+    <!-- Moi hop thoai (danh sach, nhap lieu, chon so, chon gio) dung chung mot kieu -->
+    <style name="AppDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:windowAnimationStyle">@style/AppDialogAnimation</item>
+        <item name="android:colorAccent">#FFD54F</item>
+        <item name="android:colorPrimary">#2A3272</item>
+        <item name="android:colorBackgroundFloating">#2A3272</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#CCFFFFFF</item>
+        <item name="android:buttonBarButtonStyle">@style/AppDialogButton</item>
+        <item name="android:timePickerStyle">@style/AppTimePicker</item>
+    </style>
+
+    <style name="AppDialogAnimation">
+        <item name="android:windowEnterAnimation">@anim/dialog_in</item>
+        <item name="android:windowExitAnimation">@anim/dialog_out</item>
+    </style>
+
+    <!-- Bo mang xam mac dinh cua hop chon gio -->
+    <style name="AppTimePicker" parent="android:Widget.Material.TimePicker">
+        <item name="android:headerBackground">@android:color/transparent</item>
+        <item name="android:numbersBackgroundColor">#1FFFFFFF</item>
+    </style>
+
+    <style name="AppDialogButton" parent="android:Widget.Material.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+</resources>

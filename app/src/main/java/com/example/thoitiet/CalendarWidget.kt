@@ -1,0 +1,339 @@
+package com.example.thoitiet
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
+import androidx.core.content.edit
+import java.util.Calendar
+import java.util.Locale
+
+/** Widget lich thang 4x4: ngay duong, ngay am, khoanh tron ngay can nho. */
+class CalendarWidget : AppWidgetProvider() {
+
+    override fun onDeleted(context: Context, ids: IntArray) = WeatherWidget.updateAll(context)
+
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        // Widget thoi tiet an dong am lich khi co widget nay
+        WeatherWidget.updateAll(context)
+        ids.forEach { manager.updateAppWidget(it, render(context, isCompact(manager, it))) }
+        scheduleMidnight(context)
+    }
+
+    // Keo widget nho lai hoac to ra thi ve lai theo kich thuoc moi
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, id: Int, newOptions: Bundle
+    ) = manager.updateAppWidget(id, render(context, isCompact(manager, id)))
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            // Bam vao mot ngay: xem nhanh, bam lai ngay do thi ve hom nay
+            ACTION_DAY -> intent.data?.lastPathSegment?.let {
+                select(context, if (it == selected(context)) null else it)
+            }
+            // Bam tieu de thi mo/dong bang chon thang nam
+            ACTION_PICKER -> prefs(context).edit {
+                if (pickerYear(context) == 0) putInt("pickerYear", viewedYear(context)) else remove("pickerYear")
+            }
+            ACTION_YEAR_PREVIOUS, ACTION_YEAR_NEXT -> prefs(context).edit {
+                val step = if (intent.action == ACTION_YEAR_NEXT) 1 else -1
+                putInt("pickerYear", (pickerYear(context) + step).coerceIn(1900, 2100))
+            }
+            ACTION_MONTH -> intent.data?.lastPathSegment?.toIntOrNull()?.let {
+                val now = Calendar.getInstance()
+                setOffset(context, (pickerYear(context) - now.get(Calendar.YEAR)) * 12 + it - 1 - now.get(Calendar.MONTH))
+            }
+            ACTION_PREVIOUS -> setOffset(context, offset(context) - 1)
+            ACTION_NEXT -> setOffset(context, offset(context) + 1)
+            // Sang ngay moi hoac bam tieu de thi ve thang hien tai
+            ACTION_TODAY, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+                setOffset(context, 0)
+                scheduleMidnight(context)
+            }
+            else -> return super.onReceive(context, intent)
+        }
+        updateAll(context)
+    }
+
+    companion object {
+        private const val ACTION_PICKER = "com.example.thoitiet.CALENDAR_PICKER"
+        private const val ACTION_YEAR_PREVIOUS = "com.example.thoitiet.CALENDAR_YEAR_PREVIOUS"
+        private const val ACTION_YEAR_NEXT = "com.example.thoitiet.CALENDAR_YEAR_NEXT"
+        private const val ACTION_MONTH = "com.example.thoitiet.CALENDAR_MONTH"
+        private val MONTHS = intArrayOf(
+            R.id.pick1, R.id.pick2, R.id.pick3, R.id.pick4, R.id.pick5, R.id.pick6,
+            R.id.pick7, R.id.pick8, R.id.pick9, R.id.pick10, R.id.pick11, R.id.pick12
+        )
+        private const val ACTION_DAY = "com.example.thoitiet.CALENDAR_DAY"
+        private const val ACTION_PREVIOUS = "com.example.thoitiet.CALENDAR_PREVIOUS"
+        private const val ACTION_NEXT = "com.example.thoitiet.CALENDAR_NEXT"
+        private const val ACTION_TODAY = "com.example.thoitiet.CALENDAR_TODAY"
+        private val WEEKS = intArrayOf(R.id.week0, R.id.week1, R.id.week2, R.id.week3, R.id.week4, R.id.week5)
+        private val EVENT = Color.parseColor("#FFAB91")
+        private val GOLD = Color.parseColor("#FFE082")
+        private val HOLIDAY = Color.parseColor("#FF8A80")
+        private val FESTIVAL = Color.parseColor("#80DEEA")
+
+        private fun prefs(context: Context) = context.getSharedPreferences("calendar_widget", Context.MODE_PRIVATE)
+
+        private fun offset(context: Context) = prefs(context).getInt("offset", 0)
+
+        private fun setOffset(context: Context, value: Int) =
+            prefs(context).edit { putInt("offset", value).remove("selected").remove("pickerYear") }
+
+        /** Nam dang chon trong bang chon thang; 0 la bang dang dong. */
+        private fun pickerYear(context: Context) = prefs(context).getInt("pickerYear", 0)
+
+        private fun viewedYear(context: Context) =
+            Calendar.getInstance().apply { add(Calendar.MONTH, offset(context)) }.get(Calendar.YEAR)
+
+        private fun renderPicker(context: Context, views: RemoteViews, viewedMonth: Int, viewedYear: Int) {
+            val year = pickerYear(context)
+            views.setViewVisibility(R.id.monthPicker, if (year == 0) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.calendarBody, if (year == 0) View.VISIBLE else View.GONE)
+            views.setTextViewText(R.id.pickYear, "$year")
+            MONTHS.forEachIndexed { index, id ->
+                val viewing = index + 1 == viewedMonth && year == viewedYear
+                views.setInt(id, "setBackgroundResource", if (viewing) R.drawable.bg_month_current else R.drawable.bg_month)
+                views.setOnClickPendingIntent(id, PendingIntent.getBroadcast(
+                    context, 0,
+                    Intent(context, CalendarWidget::class.java).setAction(ACTION_MONTH)
+                        .setData(Uri.parse("thoitiet://month/${index + 1}")),
+                    PendingIntent.FLAG_IMMUTABLE
+                ))
+            }
+            views.setOnClickPendingIntent(R.id.pickYearPrevious, broadcast(context, ACTION_YEAR_PREVIOUS))
+            views.setOnClickPendingIntent(R.id.pickYearNext, broadcast(context, ACTION_YEAR_NEXT))
+            views.setOnClickPendingIntent(R.id.pickToday, broadcast(context, ACTION_TODAY))
+        }
+
+        /** Ngay dang xem nhanh, dang "yyyy-MM-dd"; null la hom nay. */
+        private fun selected(context: Context) = prefs(context).getString("selected", null)
+
+        private fun select(context: Context, date: String?) =
+            prefs(context).edit { putString("selected", date) }
+
+        private fun dayClick(context: Context, date: String) = PendingIntent.getBroadcast(
+            context, 0,
+            // data khac nhau de moi o co mot PendingIntent rieng
+            Intent(context, CalendarWidget::class.java).setAction(ACTION_DAY)
+                .setData(Uri.parse("thoitiet://day/$date")),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+
+        private fun broadcast(context: Context, action: String) = PendingIntent.getBroadcast(
+            context, 0, Intent(context, CalendarWidget::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE
+        )
+
+        private fun openApp(context: Context, request: Int, date: String, add: Boolean) =
+            PendingIntent.getActivity(
+                context, request,
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(MainActivity.KEY_CALENDAR, true)
+                    .putExtra(MainActivity.KEY_DATE, date)
+                    .putExtra(MainActivity.KEY_ADD, add),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+
+        /** Can chi va gio hoang dao; hom nay thi to dam khung gio dang (hoac sap) dien ra. */
+        private fun luckyText(shown: Calendar, picked: String?): CharSequence {
+            val day = shown.get(Calendar.DAY_OF_MONTH)
+            val month = shown.get(Calendar.MONTH) + 1
+            val year = shown.get(Calendar.YEAR)
+            val holiday = Holidays.names(shown)?.let { "🎉 $it\n" } ?: ""
+            val text = SpannableStringBuilder("${holiday}Ngày ${LunarCalendar.dayName(day, month, year)} · giờ hoàng đạo")
+            val hours = LunarCalendar.luckyHours(day, month, year)
+            val current = if (picked == null) {
+                LunarRules.currentHour(hours, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+            } else -1
+            hours.forEachIndexed { index, hour ->
+                text.append(if (index % 3 == 0) "\n" else "  |  ")
+                val start = text.length
+                text.append(hour)
+                if (index == current) text.style(start, StyleSpan(Typeface.BOLD), ForegroundColorSpan(GOLD))
+            }
+            return text
+        }
+
+        private fun SpannableStringBuilder.style(start: Int, vararg spans: Any) =
+            spans.forEach { setSpan(it, start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+
+        private fun scheduleMidnight(context: Context) {
+            val midnight = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 2)
+            }.timeInMillis
+            context.getSystemService(AlarmManager::class.java)
+                .setWindow(AlarmManager.RTC, midnight, 600_000, broadcast(context, ACTION_TODAY))
+        }
+
+        fun updateAll(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, CalendarWidget::class.java))
+            ids.forEach { manager.updateAppWidget(it, render(context, isCompact(manager, it))) }
+        }
+
+        /** Widget thap (duoi khoang 3 o) thi chi hien mot tuan va loi nhac. */
+        private fun isCompact(manager: AppWidgetManager, id: Int) =
+            manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) in 1..259
+
+        private fun render(context: Context, compact: Boolean): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_calendar)
+            val repository = WeatherRepository(context)
+            val weather = repository.cached()
+            views.setInt(
+                R.id.calendarRoot, "setBackgroundResource",
+                WeatherCodes.widgetBackground(weather?.code ?: 0, weather?.isDay ?: true, repository.style)
+            )
+
+            val month = Calendar.getInstance().apply {
+                set(Calendar.DAY_OF_MONTH, 1)
+                set(Calendar.HOUR_OF_DAY, 12)
+                add(Calendar.MONTH, offset(context))
+            }
+            val year = month.get(Calendar.YEAR)
+            val number = month.get(Calendar.MONTH) + 1
+            views.setTextViewText(R.id.calendarTitle, "Tháng $number, $year ▾")
+            renderPicker(context, views, number, year)
+
+            val events = LunarEventStore(context).all()
+            val today = Calendar.getInstance()
+            val blanks = (month.get(Calendar.DAY_OF_WEEK) + 5) % 7
+            val length = month.getActualMaximum(Calendar.DAY_OF_MONTH)
+            // Ngay dang xem o phan duoi: hom nay, hoac ngay vua bam
+            val picked = selected(context)
+            val shown = Calendar.getInstance()
+            if (picked != null) {
+                val (y, m, d) = picked.split("-").map { it.toInt() }
+                shown.clear()
+                shown.set(y, m - 1, d, 12, 0)
+            }
+            // Che do gon: chi giu tuan chua ngay dang xem (lat sang thang khac thi tuan dau)
+            val focusRow = if (shown.get(Calendar.MONTH) + 1 == number && shown.get(Calendar.YEAR) == year) {
+                (blanks + shown.get(Calendar.DAY_OF_MONTH) - 1) / 7
+            } else 0
+
+            val zoom = repository.widgetZoom
+            fun RemoteViews.size(view: Int, sp: Float) = setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_SP, sp * zoom)
+            views.size(R.id.calendarTitle, 17f)
+            views.size(R.id.calendarReminder, 13f)
+            views.size(R.id.calendarUpcoming, 12f)
+            views.size(R.id.calendarToday, 18f)
+            views.size(R.id.calendarLucky, 11f)
+
+            WEEKS.forEachIndexed { rowIndex, rowId ->
+                views.removeAllViews(rowId)
+                // Thang chi can 4-5 tuan thi an hang thua cho cac o rong ra
+                val used = if (compact) rowIndex == focusRow else rowIndex * 7 < blanks + length
+                views.setViewVisibility(rowId, if (used) View.VISIBLE else View.GONE)
+                if (!used) return@forEachIndexed
+                repeat(7) { column ->
+                    val day = rowIndex * 7 + column - blanks + 1
+                    val cell = RemoteViews(context.packageName, R.layout.widget_cell)
+                    if (day in 1..length) {
+                        val date = (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) }
+                        val lunar = LunarCalendar.convert(day, number, year)
+                        val key = "%04d-%02d-%02d".format(Locale.US, year, number, day)
+                        val isToday = day == today.get(Calendar.DAY_OF_MONTH) &&
+                            number == today.get(Calendar.MONTH) + 1 && year == today.get(Calendar.YEAR)
+                        val marked = events.any { LunarRules.matches(date, it) }
+                        val special = lunar.day == 1 || lunar.day == 15
+
+                        // Mung 1 va ram: to, dam, vang. Ngay can nho: them cham cam
+                        val lunarLabel = SpannableStringBuilder(if (lunar.day == 1) "1/${lunar.month}" else "${lunar.day}")
+                        if (special) {
+                            lunarLabel.style(0, StyleSpan(Typeface.BOLD), RelativeSizeSpan(1.2f))
+                        }
+                        if (marked) {
+                            val start = lunarLabel.length
+                            lunarLabel.append(" ●")
+                            lunarLabel.style(start, ForegroundColorSpan(EVENT), RelativeSizeSpan(0.8f))
+                        }
+
+                        cell.setOnClickPendingIntent(R.id.cellRoot, dayClick(context, key))
+                        cell.size(R.id.cellSolar, 14f)
+                        cell.size(R.id.cellLunar, 9f)
+                        cell.setTextViewText(R.id.cellSolar, "$day")
+                        cell.setTextViewText(R.id.cellLunar, lunarLabel)
+                        if (special) cell.setTextColor(R.id.cellLunar, GOLD)
+                        if (column >= 5) cell.setTextColor(R.id.cellSolar, GOLD) // T7, CN
+                        Holidays.of(date).firstOrNull()?.let {
+                            cell.setTextColor(R.id.cellSolar, if (it.dayOff) HOLIDAY else FESTIVAL)
+                        }
+                        // Hom nay nen xanh dac; ngay dang chon vien trang; ngay can nho vien cam manh
+                        val background = when {
+                            isToday -> R.drawable.ring_today
+                            key == picked -> R.drawable.ring_selected
+                            marked -> R.drawable.ring_event
+                            else -> 0
+                        }
+                        cell.setInt(R.id.cellCircle, "setBackgroundResource", background)
+                        if (isToday) {
+                            cell.setTextColor(R.id.cellSolar, Color.WHITE)
+                            cell.setTextColor(R.id.cellLunar, Color.WHITE)
+                        }
+                    }
+                    views.addView(rowId, cell)
+                }
+            }
+
+            val shownDay = shown.get(Calendar.DAY_OF_MONTH)
+            val shownMonth = shown.get(Calendar.MONTH) + 1
+            val shownYear = shown.get(Calendar.YEAR)
+            val lunarShown = LunarCalendar.of(shown)
+            val leap = if (lunarShown.leap) " nhuận" else ""
+            val prefix = if (picked == null) "Âm lịch" else "$shownDay/$shownMonth · Âm"
+            views.setTextViewText(R.id.calendarToday, "$prefix: ${lunarShown.day} tháng ${lunarShown.month}$leap")
+
+            views.setTextViewText(R.id.calendarLucky, luckyText(shown, picked))
+            views.setViewVisibility(R.id.calendarLucky, if (compact) View.GONE else View.VISIBLE)
+
+            // Hom nay mot khoi dam, sap toi mot khoi nhat hon; xem ngay khac thi chi nhung gi cua ngay do
+            val todayLines: List<String>
+            val laterLines: List<String>
+            if (picked == null) {
+                val (now, later) = LunarRules.upcoming(events, repository.remindDays).partition { it.second == 0 }
+                todayLines = now.map { "🔔 ${LunarRules.line(it.first, it.second)}" }
+                laterLines = later.map { LunarRules.line(it.first, it.second) }
+            } else {
+                todayLines = events.filter { LunarRules.matches(shown, it) }.map { "🔔 ${it.title}" }
+                laterLines = emptyList()
+            }
+            listOf(R.id.calendarReminder to todayLines, R.id.calendarUpcoming to laterLines).forEach { (id, lines) ->
+                views.setViewVisibility(id, if (lines.isEmpty()) View.GONE else View.VISIBLE)
+                views.setTextViewText(id, lines.joinToString("\n"))
+            }
+
+            views.setOnClickPendingIntent(R.id.calendarPrevious, broadcast(context, ACTION_PREVIOUS))
+            views.setOnClickPendingIntent(R.id.calendarNext, broadcast(context, ACTION_NEXT))
+            views.setOnClickPendingIntent(R.id.calendarTitle, broadcast(context, ACTION_PICKER))
+            // Bam phan duoi hoac nen: mo app dung ngay dang xem. Bam dau cong: them ngay can nho
+            val date = picked ?: "%04d-%02d-%02d".format(
+                Locale.US, shownYear, shownMonth, shownDay
+            )
+            val open = openApp(context, 10, date, false)
+            listOf(R.id.calendarRoot, R.id.calendarToday, R.id.calendarLucky, R.id.calendarReminder, R.id.calendarUpcoming)
+                .forEach { views.setOnClickPendingIntent(it, open) }
+            views.setOnClickPendingIntent(R.id.calendarAdd, openApp(context, 11, date, true))
+            return views
+        }
+    }
+}
