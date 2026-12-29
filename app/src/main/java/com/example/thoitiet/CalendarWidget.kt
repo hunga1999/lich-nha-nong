@@ -1,5 +1,7 @@
 package com.example.thoitiet
 
+import android.os.Build
+import android.content.res.ColorStateList
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -86,8 +88,6 @@ class CalendarWidget : AppWidgetProvider() {
         private val WEEKS = intArrayOf(R.id.week0, R.id.week1, R.id.week2, R.id.week3, R.id.week4, R.id.week5)
         private val EVENT = Color.parseColor("#FFAB91")
         private val GOLD = Color.parseColor("#FFE082")
-        private val HOLIDAY = Color.parseColor("#FF8A80")
-        private val FESTIVAL = Color.parseColor("#80DEEA")
 
         private fun prefs(context: Context) = context.getSharedPreferences("calendar_widget", Context.MODE_PRIVATE)
 
@@ -213,6 +213,12 @@ class CalendarWidget : AppWidgetProvider() {
             }
             val year = month.get(Calendar.YEAR)
             val number = month.get(Calendar.MONTH) + 1
+            val accent = Wallpaper.textColor(context)
+            val weekday = Wallpaper.weekdayColor(context)
+            val weekend = Wallpaper.weekendColor(context)
+            views.setTextColor(R.id.calendarTitle, accent)
+            views.setTextColor(R.id.calendarToday, accent)
+            views.setTextColor(R.id.calendarLucky, accent)
             views.setTextViewText(R.id.calendarTitle, "Tháng $number, $year ▾")
             renderPicker(context, views, number, year)
 
@@ -259,6 +265,9 @@ class CalendarWidget : AppWidgetProvider() {
                         val marked = events.any { LunarRules.matches(date, it) }
                         val special = lunar.day == 1 || lunar.day == 15
 
+                        val holiday = Holidays.of(date).firstOrNull()
+                        val fill = if (isToday) null else Wallpaper.dayFill(context, marked, holiday)
+
                         // Mung 1 va ram: to, dam, vang. Ngay can nho: them cham cam
                         val lunarLabel = SpannableStringBuilder(if (lunar.day == 1) "1/${lunar.month}" else "${lunar.day}")
                         if (special) {
@@ -267,7 +276,7 @@ class CalendarWidget : AppWidgetProvider() {
                         if (marked) {
                             val start = lunarLabel.length
                             lunarLabel.append(" ●")
-                            lunarLabel.style(start, ForegroundColorSpan(EVENT), RelativeSizeSpan(0.8f))
+                            lunarLabel.style(start, ForegroundColorSpan(fill?.let { Wallpaper.onFill(it) } ?: EVENT), RelativeSizeSpan(0.8f))
                         }
 
                         cell.setOnClickPendingIntent(R.id.cellRoot, dayClick(context, key))
@@ -276,9 +285,12 @@ class CalendarWidget : AppWidgetProvider() {
                         cell.setTextViewText(R.id.cellSolar, "$day")
                         cell.setTextViewText(R.id.cellLunar, lunarLabel)
                         if (special) cell.setTextColor(R.id.cellLunar, GOLD)
-                        if (column >= 5) cell.setTextColor(R.id.cellSolar, GOLD) // T7, CN
-                        Holidays.of(date).firstOrNull()?.let {
-                            cell.setTextColor(R.id.cellSolar, if (it.dayOff) HOLIDAY else FESTIVAL)
+                        cell.setTextColor(R.id.cellSolar, if (column >= 5) weekend else weekday) // T7, CN
+                        holiday?.let {
+                            cell.setTextColor(
+                                R.id.cellSolar,
+                                if (it.dayOff) Wallpaper.holidayColor(context) else Wallpaper.festivalColor(context)
+                            )
                         }
                         // Hom nay nen xanh dac; ngay dang chon vien trang; ngay can nho vien cam manh
                         val background = when {
@@ -291,6 +303,15 @@ class CalendarWidget : AppWidgetProvider() {
                         if (isToday) {
                             cell.setTextColor(R.id.cellSolar, Color.WHITE)
                             cell.setTextColor(R.id.cellLunar, Color.WHITE)
+                        }
+                        // To nen mau tu chon can Android 12; may cu hon giu kieu vien mac dinh
+                        val tint = if (isToday) Wallpaper.todayColor(context) else fill
+                        if (tint != null && Build.VERSION.SDK_INT >= 31) {
+                            cell.setInt(R.id.cellCircle, "setBackgroundResource", R.drawable.ring_today)
+                            cell.setColorStateList(R.id.cellCircle, "setBackgroundTintList", ColorStateList.valueOf(tint))
+                            val ink = Wallpaper.onFill(tint)
+                            cell.setTextColor(R.id.cellSolar, ink)
+                            cell.setTextColor(R.id.cellLunar, ink)
                         }
                     }
                     views.addView(rowId, cell)

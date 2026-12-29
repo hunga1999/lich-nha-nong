@@ -1,6 +1,12 @@
 package com.example.thoitiet
 
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.core.graphics.ColorUtils
+import android.view.Gravity
+import android.graphics.Shader
+import android.graphics.LinearGradient
+import android.content.res.Configuration
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.Manifest
 import android.app.AlertDialog
@@ -106,6 +112,10 @@ class MainActivity : ComponentActivity() {
 
     /** Ve lai giao dien theo hinh nen dang hien. */
     private fun applyWallpaper() {
+        // O mau "Tu dong" va cham mau lich doi theo anh nen moi
+        highlightTextColor()
+        showCalendarColors()
+        prepareCalendar()
         WeatherWidget.updateAll(this)
         CalendarWidget.updateAll(this)
         applyStyle()
@@ -204,13 +214,17 @@ class MainActivity : ComponentActivity() {
         setUpInterval()
         setUpStyle()
         setUpWidgetText()
+        setUpTextColor()
+        setUpAppText()
         // Dung anh xem truoc ton thoi gian, de sau khung hinh dau cho mo app muot
         findViewById<View>(R.id.root).post {
             showWallpapers()
             Motion.pressAll(findViewById(R.id.wallpapers))
         }
         Glass.follow(findViewById(R.id.root))
-        setUpTabs(savedInstanceState?.getBoolean(KEY_CALENDAR) ?: intent.getBooleanExtra(KEY_CALENDAR, false))
+        // Mo lai thi ve dung tab dang xem; mo tu widget lich thi vao thang tab lich
+        restoredTab = savedInstanceState?.getInt(KEY_TAB) ?: 0
+        setUpTabs(savedInstanceState == null && intent.getBooleanExtra(KEY_CALENDAR, false))
         if (savedInstanceState == null) {
             openRequested(intent)
             val first = findViewById<View>(if (findViewById<View>(R.id.tabCalendar).isSelected) R.id.calendarTab else R.id.weatherTab)
@@ -242,7 +256,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(KEY_CALENDAR, false)) selectTab(true)
+        if (intent.getBooleanExtra(KEY_CALENDAR, false)) selectTab(CALENDAR)
         openRequested(intent)
     }
 
@@ -258,8 +272,7 @@ class MainActivity : ComponentActivity() {
         // Ve sau khung hinh dau cho mo app nhanh, ma van san sang truoc khi bam sang tab lich
         prepareCalendar()
         setClockFormat()
-        findViewById<TextView>(R.id.lunar).text = LunarCalendar.today().full
-        renderReminder()
+        showLunar()
         render()
     }
 
@@ -273,13 +286,6 @@ class MainActivity : ComponentActivity() {
         val clock = findViewById<TextClock>(R.id.clock)
         clock.format12Hour = "'$weekday', dd/MM · HH:mm"
         clock.format24Hour = "'$weekday', dd/MM · HH:mm"
-    }
-
-    private fun renderReminder() {
-        val lines = LunarRules.banner(LunarEventStore(this).all(), repository.remindDays)
-        val view = findViewById<TextView>(R.id.reminder)
-        view.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
-        view.text = lines.joinToString("\n")
     }
 
     private fun refresh() {
@@ -374,7 +380,6 @@ class MainActivity : ComponentActivity() {
                 .setPositiveButton("Lưu") { _, _ ->
                     picker.clearFocus() // nhan ca so vua go tay
                     repository.remindDays = picker.value
-                    renderReminder()
                     CalendarWidget.updateAll(this)
                     Notifier.resetSent(this)
                     beforeLabel()
@@ -521,33 +526,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var restoredTab = 0
+
     private fun setUpTabs(showCalendar: Boolean) {
         calendar = CalendarTab(findViewById(R.id.calendarTab), repository)
-        findViewById<View>(R.id.tabWeather).setOnClickListener { selectTab(false) }
-        findViewById<View>(R.id.tabCalendar).setOnClickListener { selectTab(true) }
-        selectTab(showCalendar)
+        tabs().forEachIndexed { index, (button, _) -> button.setOnClickListener { selectTab(index) } }
+        selectTab(if (showCalendar) CALENDAR else restoredTab)
         Motion.pressAll(findViewById(android.R.id.content))
     }
 
-    private fun selectTab(showCalendar: Boolean) {
+    /** Nut duoi day va man hinh tuong ung, theo thu tu tu trai sang. */
+    private fun tabs() = listOf(
+        findViewById<View>(R.id.tabWeather) to findViewById<View>(R.id.weatherTab),
+        findViewById<View>(R.id.tabCalendar) to findViewById<View>(R.id.calendarTab),
+        findViewById<View>(R.id.tabSettings) to findViewById<View>(R.id.settingsTab),
+    )
+
+    private fun currentTab() = tabs().indexOfFirst { it.first.isSelected }
+
+    private fun selectTab(index: Int) {
+        val all = tabs()
+        val before = currentTab()
+        val shown = all[index].second
         // Chi dong khi that su doi tab, lan mo dau thi khong
-        val shown = findViewById<View>(if (showCalendar) R.id.calendarTab else R.id.weatherTab)
-        val switching = shown.visibility != View.VISIBLE &&
-            (findViewById<View>(R.id.tabWeather).isSelected || findViewById<View>(R.id.tabCalendar).isSelected)
-        val hidden = findViewById<View>(if (showCalendar) R.id.weatherTab else R.id.calendarTab)
-        if (switching) {
-            Motion.slide(hidden, shown, if (showCalendar) 1 else -1)
+        if (before >= 0 && before != index) {
+            Motion.slide(all[before].second, shown, if (index > before) 1 else -1)
         } else {
-            Motion.reset(shown)
-            Motion.reset(hidden)
-            shown.visibility = View.VISIBLE
-            hidden.visibility = View.INVISIBLE
+            all.forEach { Motion.reset(it.second) }
+            all.forEach { it.second.visibility = if (it.second === shown) View.VISIBLE else View.INVISIBLE }
         }
-        findViewById<View>(R.id.tabWeather).isSelected = !showCalendar
-        findViewById<View>(R.id.tabCalendar).isSelected = showCalendar
+        all.forEachIndexed { i, (button, _) -> button.isSelected = i == index }
         highlightTabs()
         // Lich duoc ve san tu truoc, luc bam chuyen tab khong phai dung lai
-        if (!showCalendar) renderReminder()
     }
 
     /** Vuot ngang tren luoi lich de doi thang. */
@@ -575,14 +585,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun highlightTabs() {
-        listOf(R.id.tabWeather, R.id.tabCalendar).map { findViewById<View>(it) }.forEach {
+        tabs().map { it.first }.forEach {
             if (it.isSelected) Glass.pill(it, repository.style) else it.background = null
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean(KEY_CALENDAR, findViewById<View>(R.id.tabCalendar).isSelected)
+        outState.putInt(KEY_TAB, currentTab())
     }
 
     private fun setUpStyle() {
@@ -595,6 +605,9 @@ class MainActivity : ComponentActivity() {
                 highlightTabs()
                 highlightInterval()
                 highlightWidgetText()
+                highlightTextColor()
+                highlightTextEffect()
+                highlightAppText()
                 WeatherWidget.updateAll(this)
                 CalendarWidget.updateAll(this)
             }
@@ -625,6 +638,183 @@ class MainActivity : ComponentActivity() {
         findViewById<TextView>(R.id.styleClear) to UiStyle.CLEAR,
         findViewById<TextView>(R.id.styleFrost) to UiStyle.FROST,
     )
+
+    private fun colorButtons() = listOf(R.id.colorAuto, R.id.colorWhite, R.id.colorYellow, R.id.colorCyan, R.id.colorPink, R.id.colorCustom)
+        .map { findViewById<TextView>(it) }
+
+    private fun setUpTextColor() {
+        colorButtons().forEachIndexed { index, button ->
+            button.setOnClickListener { if (index != CUSTOM) chooseColor(index)
+                else pickColor("Tự chọn màu chữ", repository.customColor, null) {
+                    repository.customColor = it
+                    chooseColor(CUSTOM)
+                } }
+        }
+        highlightTextColor()
+        effectButtons().forEachIndexed { index, button ->
+            button.setOnClickListener {
+                repository.textEffect = index
+                applyTextColor()
+                highlightTextEffect()
+            }
+        }
+        highlightTextEffect()
+        findViewById<View>(R.id.resetLook).setOnClickListener { confirmReset() }
+        showCalendarColors()
+        val root = findViewById<View>(R.id.root)
+        root.viewTreeObserver.addOnPreDrawListener {
+            Wallpaper.tint(root, ink)
+            true
+        }
+    }
+
+    private fun confirmReset() {
+        AlertDialog.Builder(this)
+            .setTitle("Đưa về mặc định?")
+            .setMessage("Màu chữ, hiệu ứng, màu lịch và cỡ chữ sẽ trở lại như ban đầu. Ngày cần nhớ và hình nền vẫn giữ nguyên.")
+            .setPositiveButton("Đồng ý") { _, _ ->
+                repository.resetLook()
+                WeatherWidget.updateAll(this)
+                CalendarWidget.updateAll(this)
+                recreate()
+            }
+            .setNegativeButton("Hủy", null)
+            .show()
+            .themed()
+    }
+
+    /** Mau chu dang dung, giu san vi tinh tu anh nen khong re. */
+    private var ink = Color.WHITE
+
+    private fun showCalendarColors() {
+        calendarColorRow(R.id.calWeekday, "Ngày thường", repository.calendarWeekday) { repository.calendarWeekday = it }
+        calendarColorRow(R.id.calWeekend, "Thứ 7, Chủ nhật", repository.calendarWeekend) { repository.calendarWeekend = it }
+        calendarColorRow(R.id.calToday, "Vòng hôm nay", repository.calendarToday) { repository.calendarToday = it }
+        calendarColorRow(R.id.calRemember, "Nền ngày cần nhớ", repository.rememberFill) { repository.rememberFill = it }
+        calendarColorRow(R.id.calMajor, "Nền ngày lễ lớn", repository.majorFill) { repository.majorFill = it }
+        calendarColorRow(R.id.calMinor, "Nền ngày lễ thường", repository.minorFill) { repository.minorFill = it }
+    }
+
+    private fun calendarColorRow(id: Int, name: String, color: Int, save: (Int) -> Unit) {
+        val row = findViewById<TextView>(id)
+        // Cham tron ben phai la mau dang hien tren lich, ke ca khi de mac dinh
+        val shown = when (id) {
+            R.id.calWeekday -> Wallpaper.weekdayColor(this)
+            R.id.calWeekend -> Wallpaper.weekendColor(this)
+            R.id.calToday -> Wallpaper.todayColor(this) ?: Color.parseColor("#5B78E0")
+            R.id.calRemember -> color.takeIf { it != 0 } ?: CalendarTab.EVENT
+            R.id.calMajor -> color.takeIf { it != 0 } ?: Wallpaper.holidayColor(this)
+            else -> color.takeIf { it != 0 } ?: Wallpaper.festivalColor(this)
+        }
+        row.text = if (color == 0) "$name  ·  mặc định" else name
+        row.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            null, null, ColorDot(shown, false, 36 * resources.displayMetrics.density), null
+        )
+        fun apply(value: Int) {
+            save(value)
+            showCalendarColors()
+            prepareCalendar()
+            CalendarWidget.updateAll(this)
+        }
+        row.setOnClickListener { pickColor(name, shown, { apply(0) }) { apply(it) } }
+    }
+
+    private fun chooseColor(index: Int) {
+        repository.textColor = index
+        applyTextColor()
+        highlightTextColor()
+        showCalendarColors()
+        prepareCalendar()
+        WeatherWidget.updateAll(this)
+        CalendarWidget.updateAll(this)
+    }
+
+    private fun highlightTextColor() {
+        val chosen = repository.textColor
+        val size = 40 * resources.displayMetrics.density
+        val colors = listOf(
+            Wallpaper.autoColor(this), Color.WHITE, Color.parseColor("#FFE082"),
+            Color.parseColor("#80DEEA"), Color.parseColor("#FFB3C7"),
+            // Chua dung mau tu pha thi hien vong cau vong de moi bam
+            repository.customColor.takeIf { chosen == CUSTOM },
+        )
+        colorButtons().forEachIndexed { index, button ->
+            button.background = null
+            val dot = ColorDot(colors[index], index == chosen, size, if (index == 0) "A" else "")
+            button.setCompoundDrawablesRelativeWithIntrinsicBounds(null, dot, null, null)
+        }
+    }
+
+    private fun effectButtons() = listOf(R.id.effectNone, R.id.effectShadow, R.id.effectGlow, R.id.effectGradient)
+        .map { findViewById<TextView>(it) }
+
+    private fun highlightTextEffect() = effectButtons().forEachIndexed { index, button ->
+        if (index == repository.textEffect) Glass.pill(button, repository.style) else button.background = null
+    }
+
+    /** Mau va hieu ung cua cac chu nam thang tren hinh nen (chu trong the kinh giu mau trang). */
+    private fun applyTextColor() {
+        val color = Wallpaper.textColor(this)
+        ink = color
+        findViewById<HourChartView>(R.id.chart).ink = color
+        findViewById<View>(R.id.root).invalidate()
+        val effect = repository.textEffect
+        val density = resources.displayMetrics.density
+        // Chu trang chuyen sang xanh nhat, mau khac chuyen tu gan trang ve mau do
+        val top = if (color == Color.WHITE) Color.WHITE else ColorUtils.blendARGB(color, Color.WHITE, 0.75f)
+        val bottom = if (color == Color.WHITE) Color.parseColor("#9CC4FF") else color
+        listOf(R.id.place, R.id.clock, R.id.lunar, R.id.temp, R.id.description, R.id.status).forEach {
+            val view = findViewById<TextView>(it)
+            view.setTextColor(color)
+            // Moi dong chuyen mot luot tu tren xuong
+            view.paint.shader = if (effect != 3) null else
+                LinearGradient(0f, 0f, 0f, view.lineHeight.toFloat(), top, bottom, Shader.TileMode.MIRROR)
+            when (effect) {
+                0 -> view.setShadowLayer(0f, 0f, 0f, 0)
+                2 -> view.setShadowLayer(GLOW * density, 0f, 0f, color)
+                else -> view.setShadowLayer(4 * density, 0f, density, Color.argb(150, 0, 0, 0))
+            }
+            leaveRoom(view, if (effect == 2) (GLOW * density).toInt() else 0)
+            view.invalidate()
+        }
+    }
+
+    /** Quang sang bi cat o mep khung chu: noi le trong ra [room] va bu le am ngoai de chu dung cho cu. */
+    private fun leaveRoom(view: TextView, room: Int) {
+        val delta = room - (view.getTag(R.id.glowRoom) as? Int ?: 0)
+        if (delta == 0) return
+        view.setPadding(view.paddingLeft + delta, view.paddingTop + delta, view.paddingRight + delta, view.paddingBottom + delta)
+        (view.layoutParams as ViewGroup.MarginLayoutParams).run {
+            setMargins(leftMargin - delta, topMargin - delta, rightMargin - delta, bottomMargin - delta)
+        }
+        view.setTag(R.id.glowRoom, room)
+        view.requestLayout()
+    }
+
+    private fun appTextButtons() = listOf(R.id.appSmall, R.id.appMedium, R.id.appLarge).map { findViewById<TextView>(it) }
+
+    // Doi co chu thi dung lai man hinh, tab dang xem duoc giu nguyen
+    private fun setUpAppText() {
+        appTextButtons().forEachIndexed { size, button ->
+            button.setOnClickListener {
+                if (size == repository.appText) return@setOnClickListener
+                repository.appText = size
+                recreate()
+            }
+        }
+        highlightAppText()
+    }
+
+    private fun highlightAppText() = appTextButtons().forEachIndexed { size, button ->
+        if (size == repository.appText) Glass.pill(button, repository.style) else button.background = null
+    }
+
+    override fun attachBaseContext(base: Context) {
+        // Nhan them vao co chu cua may, nen nguoi da chinh chu to trong he thong van duoc ton trong
+        val config = Configuration(base.resources.configuration)
+        config.fontScale *= floatArrayOf(0.85f, 1f, 1.15f)[WeatherRepository(base).appText]
+        super.attachBaseContext(base.createConfigurationContext(config))
+    }
 
     private fun applyStyle() {
         val style = repository.style
@@ -691,7 +881,7 @@ class MainActivity : ComponentActivity() {
     private fun showDay(day: Day) {
         val view = layoutInflater.inflate(R.layout.dialog_day, null) as ViewGroup
         val style = repository.style
-        val panel = Wallpaper.panelDrawable(view)
+        val panel = Wallpaper.panelDrawable(this)
         if (panel == null) view.setBackgroundResource(WeatherCodes.background(day.code, true, style))
         else view.background = panel
         applyCards(view, style, liquid = false)
@@ -721,6 +911,7 @@ class MainActivity : ComponentActivity() {
         view.findViewById<View>(R.id.detailClose).setOnClickListener { dialog.dismiss() }
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.show()
+        if (panel != null) dialog.blurBehind()
     }
 
     private fun hourView(hour: Hour, parent: ViewGroup): View {
@@ -733,7 +924,71 @@ class MainActivity : ComponentActivity() {
         return item
     }
 
+    /**
+     * Nen ngay le: dia diem va thoi tiet nam hai goc tren, chu to, chua phan giua cho hinh cua ngay do.
+     * Nen khac: bo cuc cu, thoi tiet to o giua. Loi nhac ngay luon o phia duoi.
+     */
+    private fun arrangeHeader() {
+        val festive = Wallpaper.effective(this) in Wallpaper.holidayKeys
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+        val full = LinearLayout.LayoutParams.MATCH_PARENT
+        fun View.moveTo(parent: LinearLayout, index: Int, params: LinearLayout.LayoutParams) {
+            (this.parent as ViewGroup).removeView(this)
+            parent.addView(this, minOf(index, parent.childCount), params)
+        }
+        // Tra lai le goc truoc khi sap lai; applyTextColor o cuoi se chua cho cho quang sang
+        listOf(R.id.place, R.id.clock, R.id.lunar, R.id.temp, R.id.description, R.id.status)
+            .forEach { leaveRoom(findViewById(it), 0) }
+        val header = findViewById<LinearLayout>(R.id.header)
+        val column = header.parent as LinearLayout
+        val placeBox = findViewById<LinearLayout>(R.id.placeBox)
+        val box = findViewById<LinearLayout>(R.id.weatherBox)
+        val status = findViewById<TextView>(R.id.status)
+        val lunar = findViewById<TextView>(R.id.lunar)
+
+        if (festive) {
+            box.moveTo(header, 1, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = dp(8) })
+            status.moveTo(placeBox, 3, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(6) })
+        } else {
+            box.moveTo(column, column.indexOfChild(header) + 1, LinearLayout.LayoutParams(full, wrap).apply { topMargin = dp(12) })
+            status.moveTo(box, 2, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(6) })
+        }
+        box.gravity = if (festive) android.view.Gravity.END else android.view.Gravity.CENTER_HORIZONTAL
+        findViewById<View>(R.id.artSpace).visibility = if (festive) View.VISIBLE else View.GONE
+
+        findViewById<TextView>(R.id.place).textSize = if (festive) 30f else 22f
+        findViewById<TextClock>(R.id.clock).textSize = 15f
+        lunar.textSize = 14f
+        status.textSize = 12f
+        findViewById<LinearLayout>(R.id.hero).orientation =
+            if (festive) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        val icon = dp(if (festive) 68 else 150)
+        findViewById<ImageView>(R.id.icon).layoutParams = LinearLayout.LayoutParams(icon, icon).apply {
+            gravity = android.view.Gravity.CENTER
+            marginEnd = if (festive) dp(6) else 0
+        }
+        findViewById<TextView>(R.id.temp).apply {
+            textSize = if (festive) 88f else 104f
+            layoutParams = LinearLayout.LayoutParams(wrap, wrap).apply { gravity = android.view.Gravity.CENTER }
+        }
+        findViewById<TextView>(R.id.description).textSize = 24f
+        setClockFormat()
+        showLunar()
+        applyTextColor()
+    }
+
+    private fun showLunar() {
+        // Nen ngay le thi cot ben trai hep, tach ten tiet va ngay sang tiet thanh hai dong
+        val term = LunarCalendar.solarTermLine()
+        val festive = Wallpaper.effective(this) in Wallpaper.holidayKeys
+        findViewById<TextView>(R.id.lunar).text =
+            LunarCalendar.today().full + "\n" + if (festive) term.replace(" · ", "\n") else term
+    }
+
     private fun render() {
+        arrangeHeader()
         val weather = shownWeather() ?: return
         Glass.backdrop(findViewById(R.id.root), weather.code, weather.isDay, repository.style)
         findViewById<TextView>(R.id.place).text = "${weather.place} ▾"
@@ -785,6 +1040,10 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val KEY_TAB = "tab"
+        private const val CALENDAR = 1
+        private const val CUSTOM = 5
+        private const val GLOW = 10
         const val KEY_CALENDAR = "calendar"
         const val KEY_DATE = "date"
         const val KEY_ADD = "add"

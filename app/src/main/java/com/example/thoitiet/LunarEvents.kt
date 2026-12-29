@@ -97,10 +97,6 @@ object LunarRules {
         return "$label: ${event.title}"
     }
 
-    /** Dong nhac hien tren man hinh chinh cua app. */
-    fun banner(events: List<LunarEvent>, daysBefore: Int, date: Calendar = Calendar.getInstance()): List<String> =
-        upcoming(events, daysBefore, date).map { (event, days) -> "🔔 ${line(event, days)}" }
-
     /** Vi tri khung gio (dang "Ty 23-1h") dang dien ra, neu khong co thi khung ke tiep; -1 la het. */
     fun currentHour(hours: List<String>, hour: Int): Int {
         val starts = hours.map { it.substringAfter(' ').substringBefore('-').toInt() }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nho mau goc cua chu trang de doi mau chu toan app -->
+    <item name="originalColor" type="id" />
+    <!-- Le da chua them cho quang sang quanh chu -->
+    <item name="glowRoom" type="id" />
+</resources>

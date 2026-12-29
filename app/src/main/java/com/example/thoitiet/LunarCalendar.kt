@@ -128,7 +128,34 @@ object LunarCalendar {
     }
 
     /** Vi tri mat troi (0..11, moi don vi 30 do) luc 0h cua ngay. */
-    private fun sunLongitude(dayNumber: Int): Int {
+    private fun sunLongitude(dayNumber: Int): Int = floor(sunAngle(dayNumber) / PI * 6).toInt()
+
+    private val TERMS = arrayOf(
+        "Xuân phân", "Thanh minh", "Cốc vũ", "Lập hạ", "Tiểu mãn", "Mang chủng",
+        "Hạ chí", "Tiểu thử", "Đại thử", "Lập thu", "Xử thử", "Bạch lộ",
+        "Thu phân", "Hàn lộ", "Sương giáng", "Lập đông", "Tiểu tuyết", "Đại tuyết",
+        "Đông chí", "Tiểu hàn", "Đại hàn", "Lập xuân", "Vũ thủy", "Kinh trập"
+    )
+
+    /** Tiet khi cua ngay (moi tiet 15 do kinh do mat troi), tiet bat dau trong ngay tinh cho ca ngay do. */
+    fun solarTerm(calendar: Calendar): String {
+        val number = julianDay(
+            calendar.get(Calendar.DAY_OF_MONTH), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.YEAR)
+        )
+        return TERMS[floor(sunAngle(number + 1) / PI * 12).toInt() % 24]
+    }
+
+    /** Tiet dang dien ra va ngay bat dau tiet ke tiep. */
+    fun solarTermLine(today: Calendar = Calendar.getInstance()): String {
+        val current = solarTerm(today)
+        val date = today.clone() as Calendar
+        do date.add(Calendar.DAY_OF_YEAR, 1) while (solarTerm(date) == current)
+        val next = "${solarTerm(date)} từ ${date.get(Calendar.DAY_OF_MONTH)}/${date.get(Calendar.MONTH) + 1}"
+        return "Tiết $current · $next"
+    }
+
+    /** Kinh do mat troi (radian) luc 0h cua ngay. */
+    private fun sunAngle(dayNumber: Int): Double {
         val t = (dayNumber - 0.5 - TIME_ZONE / 24 - 2451545.0) / 36525
         val t2 = t * t
         val rad = PI / 180
@@ -138,7 +165,7 @@ object LunarCalendar {
         dl += (0.019993 - 0.000101 * t) * sin(rad * 2 * m) + 0.000290 * sin(rad * 3 * m)
         var l = (l0 + dl) * rad
         l -= PI * 2 * floor(l / (PI * 2))
-        return floor(l / PI * 6).toInt()
+        return l
     }
 
     private fun lunarMonth11(year: Int): Int {

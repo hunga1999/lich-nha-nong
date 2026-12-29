@@ -68,6 +68,60 @@ class WeatherRepository(private val context: Context) {
         get() = prefs.getBoolean("morningNews", true)
         set(value) = prefs.edit { putBoolean("morningNews", value) }
 
+    /** Mau nguoi dung tu pha, dung khi textColor = 5. */
+    var customColor: Int
+        get() = prefs.getInt("customColor", 0xFFB39DFF.toInt())
+        set(value) = prefs.edit { putInt("customColor", value) }
+
+    /** Mau rieng cho lich; 0 la de mac dinh. */
+    var calendarWeekday: Int
+        get() = prefs.getInt("calWeekday", 0)
+        set(value) = prefs.edit { putInt("calWeekday", value) }
+
+    var calendarWeekend: Int
+        get() = prefs.getInt("calWeekend", 0)
+        set(value) = prefs.edit { putInt("calWeekend", value) }
+
+    var calendarToday: Int
+        get() = prefs.getInt("calToday", 0)
+        set(value) = prefs.edit { putInt("calToday", value) }
+
+    /** Mau nen cua ngay can nho, le lon (duoc nghi) va le thuong tren lich; 0 la khong to nen. */
+    var rememberFill: Int
+        get() = prefs.getInt("fillRemember", 0)
+        set(value) = prefs.edit { putInt("fillRemember", value) }
+
+    var majorFill: Int
+        get() = prefs.getInt("fillMajor", 0)
+        set(value) = prefs.edit { putInt("fillMajor", value) }
+
+    var minorFill: Int
+        get() = prefs.getInt("fillMinor", 0)
+        set(value) = prefs.edit { putInt("fillMinor", value) }
+
+    /** Xoa cac lua chon ve mau va co chu de dung lai mac dinh. */
+    fun resetLook() = prefs.edit {
+        listOf(
+            "textColor", "customColor", "textEffect", "appText", "widgetText",
+            "calWeekday", "calWeekend", "calToday", "fillRemember", "fillMajor", "fillMinor",
+        ).forEach { remove(it) }
+    }
+
+    /** Hieu ung chu tren hinh nen: 0 khong, 1 bong, 2 phat sang, 3 chuyen sac. */
+    var textEffect: Int
+        get() = prefs.getInt("textEffect", 1)
+        set(value) = prefs.edit { putInt("textEffect", value) }
+
+    /** Mau chu tren hinh nen: 0 tu dong, 1 trang, 2 vang, 3 xanh, 4 hong, 5 tu chon. */
+    var textColor: Int
+        get() = prefs.getInt("textColor", 0)
+        set(value) = prefs.edit { putInt("textColor", value) }
+
+    /** Co chu trong app (khong tinh widget): 0 nho, 1 vua, 2 lon. */
+    var appText: Int
+        get() = prefs.getInt("appText", 1)
+        set(value) = prefs.edit { putInt("appText", value) }
+
     var lunarReminder: Boolean
         get() = prefs.getBoolean("lunarReminder", true)
         set(value) = prefs.edit { putBoolean("lunarReminder", value) }

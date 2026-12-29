@@ -1,10 +1,14 @@
 package com.example.thoitiet
 
+import android.widget.TextView
+import android.widget.EditText
+import android.view.ViewGroup
+import android.app.Activity
 import android.app.Dialog
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -13,6 +17,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RenderEffect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
@@ -30,6 +35,9 @@ import java.util.Calendar
 object Wallpaper {
     const val AUTO = "auto"
     const val PHOTO = "photo"
+    val holidayKeys = setOf(
+        "tet", "hungking", "national", "midautumn", "newyear", "valentine", "women", "children", "vulan", "teacher", "christmas"
+    )
 
     val presets = listOf(
         Triple("sunrise", "Bình minh", R.drawable.wall_sunrise),
@@ -41,6 +49,13 @@ object Wallpaper {
         Triple("hungking", "Giỗ Tổ", R.drawable.wall_hungking),
         Triple("national", "Cờ đỏ", R.drawable.wall_national),
         Triple("midautumn", "Trung thu", R.drawable.wall_midautumn),
+        Triple("newyear", "Năm mới", R.drawable.wall_newyear),
+        Triple("valentine", "Valentine", R.drawable.wall_valentine),
+        Triple("women", "Phụ nữ", R.drawable.wall_women),
+        Triple("children", "Thiếu nhi", R.drawable.wall_children),
+        Triple("vulan", "Vu lan", R.drawable.wall_vulan),
+        Triple("teacher", "Nhà giáo", R.drawable.wall_teacher),
+        Triple("christmas", "Giáng sinh", R.drawable.wall_christmas),
     )
 
     /** Ban ro va ban lam nhoe san (cho kinh mo). */
@@ -142,32 +157,162 @@ object Wallpaper {
         }
     }
 
-    /** Anh nen cho hop thoai va widget: kinh mo dung ban lam nhoe, toi them mot lop de chu nho van ro. */
-    fun panel(context: Context): Bitmap? {
-        val picture = current(context) ?: return null
-        return if (WeatherRepository(context).style == UiStyle.FROST) picture.soft else picture.sharp
+    /**
+     * Ba tong mau (tren, giua, duoi) cua hinh nen. Hop thoai va widget deu to bang bo mau nay thay vi cat
+     * mot mang hinh, nho vay cac khung to nho khac nhau van dong bo va chu khong de len hoa tiet.
+     */
+    private fun tones(context: Context): IntArray? {
+        val soft = current(context)?.soft ?: return null
+        return IntArray(3) { band ->
+            val from = soft.height * band / 3
+            val to = soft.height * (band + 1) / 3
+            var r = 0L
+            var g = 0L
+            var b = 0L
+            for (y in from until to) for (x in 0 until soft.width) {
+                val pixel = soft.getPixel(x, y)
+                r += Color.red(pixel)
+                g += Color.green(pixel)
+                b += Color.blue(pixel)
+            }
+            val count = maxOf(1, (to - from) * soft.width)
+            Color.rgb((r / count).toInt(), (g / count).toInt(), (b / count).toInt())
+        }
     }
 
-    /** Nen hop thoai: kieu kinh thi la tam kinh that, kieu thuong thi la hinh nen; null la giu mac dinh. */
-    fun panelDrawable(host: View): Drawable? {
-        val style = WeatherRepository(host.context).style
-        if (Build.VERSION.SDK_INT >= 33 && style != UiStyle.NORMAL) return Glass.dialog(host, style)
-        val bitmap = panel(host.context) ?: return null
-        return RoundedPictureDrawable(bitmap, 28 * host.resources.displayMetrics.density)
+    /** Nen hop thoai cung tong voi hinh nen; null la giu kieu mac dinh. */
+    fun panelDrawable(context: Context): Drawable? {
+        val colors = tones(context) ?: return null
+        // Kieu kinh nhin xuyen xuong app (da lam nhoe nen chu phia sau khong roi); con lai thi dac
+        val alpha = when (WeatherRepository(context).style.takeIf { Build.VERSION.SDK_INT >= 31 }) {
+            UiStyle.CLEAR -> 140
+            UiStyle.FROST -> 190
+            else -> 255
+        }
+        return PanelDrawable(colors, 28 * context.resources.displayMetrics.density, alpha)
     }
 
-    /** Anh nen cat san theo ti le widget va bo goc, vi widget khong tu ve nen duoc. */
+    /** Nen widget ve san theo ti le widget, vi widget khong tu ve nen duoc. */
     fun widgetPicture(context: Context, widthDp: Int, heightDp: Int): Bitmap? {
-        val source = panel(context) ?: return null
+        val colors = tones(context) ?: return null
         val width = 360 // du net ma van nhe, widget chi duoc gui anh nho
         val height = (width * heightDp / widthDp.coerceAtLeast(1)).coerceIn(90, 640)
+        val alpha = when (WeatherRepository(context).style) {
+            UiStyle.NORMAL -> 255
+            UiStyle.CLEAR -> 170
+            UiStyle.FROST -> 215
+        }
         val result = createBitmap(width, height)
-        val style = WeatherRepository(context).style
-        val drawable = RoundedPictureDrawable(source, 28f * width / widthDp.coerceAtLeast(1), style)
+        val drawable = PanelDrawable(colors, 28f * width / widthDp.coerceAtLeast(1), alpha)
         drawable.setBounds(0, 0, width, height)
         drawable.draw(Canvas(result))
         return result
     }
+
+    /** Mau chu nguoi dung chon; "Tu dong" thi tinh theo mau anh nen. Dung cho man thoi tiet va lich. */
+    fun textColor(context: Context): Int = when (WeatherRepository(context).textColor) {
+        1 -> Color.WHITE
+        2 -> Color.parseColor("#FFE082")
+        3 -> Color.parseColor("#80DEEA")
+        4 -> Color.parseColor("#FFB3C7")
+        5 -> WeatherRepository(context).customColor
+        else -> autoColor(context)
+    }
+
+    /**
+     * Lay sac trung binh cua nua tren anh nen (cho chu nam) roi chon mau sang noi len: nen do, cam, nau
+     * thi vang; nen khac thi sac doi dien, pha nhat. Anh gan nhu xam hoac nen theo thoi tiet thi chu trang.
+     */
+    fun autoColor(context: Context): Int = Palette.holidays[effective(context)]?.text ?: photoColor(context)
+
+    /** Bo mau cua ngay le dang hien; null neu khong phai nen le hoac nguoi dung tu chon mau chu. */
+    private fun palette(context: Context): Palette? =
+        if (WeatherRepository(context).textColor != 0) null else Palette.holidays[effective(context)]
+
+    fun holidayColor(context: Context): Int = palette(context)?.holiday ?: CalendarTab.HOLIDAY
+
+    fun festivalColor(context: Context): Int = palette(context)?.festival ?: CalendarTab.FESTIVAL
+
+    private fun photoColor(context: Context): Int {
+        val soft = current(context)?.soft ?: return Color.WHITE
+        var r = 0
+        var g = 0
+        var b = 0
+        var count = 0
+        for (y in 0 until soft.height / 2 step 4) for (x in 0 until soft.width step 4) {
+            val pixel = soft.getPixel(x, y)
+            r += Color.red(pixel)
+            g += Color.green(pixel)
+            b += Color.blue(pixel)
+            count++
+        }
+        val hsv = FloatArray(3)
+        Color.RGBToHSV(r / count, g / count, b / count, hsv)
+        return when {
+            hsv[1] < 0.15f -> Color.WHITE
+            hsv[0] < 45f || hsv[0] > 335f -> Color.parseColor("#FFE082")
+            else -> Color.HSVToColor(floatArrayOf((hsv[0] + 180f) % 360f, 0.32f, 1f))
+        }
+    }
+
+    /** Mau so ngay thu 2 den thu 6 tren lich. */
+    fun weekdayColor(context: Context): Int =
+        WeatherRepository(context).calendarWeekday.takeIf { it != 0 } ?: textColor(context)
+
+    /** Mau thu 7, chu nhat. Chu da la mau vang thi de trang cho con phan biet. */
+    fun weekendColor(context: Context): Int = WeatherRepository(context).calendarWeekend.takeIf { it != 0 }
+        ?: palette(context)?.weekend
+        ?: if (textColor(context) == Color.parseColor("#FFE9A8")) Color.WHITE else Color.parseColor("#FFE9A8")
+
+    /** Mau vong hom nay; null la giu vong xanh mac dinh. */
+    fun todayColor(context: Context): Int? = WeatherRepository(context).calendarToday.takeIf { it != 0 }
+        ?: palette(context)?.today
+        ?: textColor(context).takeIf { it != Color.WHITE }
+
+    /**
+     * Doi moi chu trang trong cay [view] sang [color], giu nguyen do mo. Chu co mau rieng (ngay le, chat
+     * luong khong khi) thi de yen. Luoi lich tu to mau nen bo qua.
+     */
+    fun tint(view: View, color: Int) {
+        if (view.id == R.id.monthGrid || view.id == R.id.colorWhite) return
+        if (view is TextView && view !is EditText) {
+            val saved = view.getTag(R.id.originalColor)
+            if (saved != KEEP_COLOR) {
+                val current = view.currentTextColor
+                val pair = saved as? Pair<*, *>
+                // Mau hien tai khong phai mau minh da to nghia la man hinh vua dat mau moi
+                val original = if (pair != null && pair.second == current) pair.first as Int else current
+                if (original and 0xFFFFFF == 0xFFFFFF) {
+                    // Do mo cua chu goc nhan voi do mo cua mau da chon
+                    val alpha = Color.alpha(original) * Color.alpha(color) / 255
+                    val target = (color and 0xFFFFFF) or (alpha shl 24)
+                    if (target != current) view.setTextColor(target)
+                    view.setTag(R.id.originalColor, original to target)
+                }
+            }
+        }
+        if (view is ViewGroup) (0 until view.childCount).forEach { tint(view.getChildAt(it), color) }
+    }
+
+    /** Gan vao view de khong bi [tint] doi mau. */
+    const val KEEP_COLOR = "keep"
+
+    /** Nen rieng cua mot ngay tren lich, null la khong to. Ngay can nho duoc uu tien hon ngay le. */
+    fun dayFill(context: Context, marked: Boolean, holiday: Holiday?): Int? {
+        val repository = WeatherRepository(context)
+        val remember = if (marked) repository.rememberFill else 0
+        if (remember != 0) return remember
+        val color = when (holiday?.dayOff) {
+            true -> repository.majorFill
+            false -> repository.minorFill
+            null -> 0
+        }
+        return color.takeIf { it != 0 }
+    }
+
+    /** Mau chu de doc tren nen [fill]; nen trong nhieu thi van la nen toi phia sau. */
+    fun onFill(fill: Int): Int =
+        if (Color.alpha(fill) >= 140 && Color.luminance(fill) >= 0.35f) Color.parseColor("#1F2440") else Color.WHITE
 
     /** Ma tran phu kin [width]x[height] ma khong meo anh. */
     fun cover(bitmap: Bitmap, width: Float, height: Float) = Matrix().apply {
@@ -179,73 +324,83 @@ object Wallpaper {
     private const val MAX = 1600
 }
 
-/** Hinh nen phu kin mot khung bo goc, toi them va co vien, dung cho hop thoai va widget. */
-class RoundedPictureDrawable(
-    private val bitmap: Bitmap,
-    private val radius: Float,
-    /** Kieu kinh thi anh trong suot mot phan de thay man hinh chinh, kem vet phan sang. */
-    private val look: UiStyle = UiStyle.NORMAL,
-) : Drawable() {
-    private val picture = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        alpha = when (look) {
-            UiStyle.NORMAL -> 255
-            UiStyle.CLEAR -> 140
-            UiStyle.FROST -> 200
-        }
-    }
-    private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(if (look == UiStyle.NORMAL) 80 else 55, 0, 0, 0)
-    }
-    private val shine = Paint(Paint.ANTI_ALIAS_FLAG)
+/** Khung bo goc to chuyen mau theo tong hinh nen, co vien sang kieu kinh; dung cho hop thoai va widget. */
+class PanelDrawable(private val colors: IntArray, private val radius: Float, private val opacity: Int) : Drawable() {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = maxOf(1f, radius / 28)
-        color = Color.argb(90, 255, 255, 255)
+        strokeWidth = maxOf(1.5f, radius / 22)
     }
 
     override fun draw(canvas: Canvas) {
         val area = RectF(bounds)
-        picture.shader.setLocalMatrix(Wallpaper.cover(bitmap, area.width(), area.height()).apply {
-            postTranslate(area.left, area.top)
-        })
-        canvas.drawRoundRect(area, radius, radius, picture)
-        canvas.drawRoundRect(area, radius, radius, shade)
-        if (look != UiStyle.NORMAL) {
-            // Lop sua cua kinh mo, roi vet sang chay tu goc tren xuong
-            val milk = if (look == UiStyle.FROST) 30 else 0
-            shine.shader = LinearGradient(
-                area.left, area.top, area.left + area.width() * 0.35f, area.bottom,
-                intArrayOf(Color.argb(milk + 75, 255, 255, 255), Color.argb(milk, 255, 255, 255), Color.argb(milk + 30, 255, 255, 255)),
-                floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP
-            )
-            canvas.drawRoundRect(area, radius, radius, shine)
-            border.strokeWidth = maxOf(2f, radius / 16)
-            border.color = Color.argb(170, 255, 255, 255)
-        }
+        fill.shader = LinearGradient(
+            area.left, area.top, area.left, area.bottom,
+            colors.map { Color.argb(opacity, Color.red(it), Color.green(it), Color.blue(it)) }.toIntArray(),
+            null, Shader.TileMode.CLAMP
+        )
+        canvas.drawRoundRect(area, radius, radius, fill)
         area.inset(border.strokeWidth / 2, border.strokeWidth / 2)
+        // Vien sang o hai goc doi dien nhu cac tam kinh trong app
+        border.shader = LinearGradient(
+            area.left, area.top, area.right, area.bottom,
+            intArrayOf(Color.argb(150, 255, 255, 255), Color.argb(30, 255, 255, 255), Color.argb(100, 255, 255, 255)),
+            null, Shader.TileMode.CLAMP
+        )
         canvas.drawRoundRect(area, radius, radius, border)
     }
 
     override fun setAlpha(alpha: Int) {
-        picture.alpha = alpha
+        fill.alpha = alpha
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
-        picture.colorFilter = colorFilter
+        fill.colorFilter = colorFilter
     }
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** Goi sau show(): doi nen hop thoai theo hinh nen dang hien; nen theo thoi tiet thi giu kieu mac dinh. */
+/** Goi sau show(): doi nen hop thoai cung tong voi hinh nen; nen theo thoi tiet thi giu kieu mac dinh. */
 fun <T : Dialog> T.themed(): T {
-    val window = window ?: return this
-    val density = context.resources.displayMetrics.density
-    val background = Wallpaper.panelDrawable(window.decorView) ?: return this
-    window.setBackgroundDrawable(InsetDrawable(background, (16 * density).toInt()))
+    // Danh sach trong hop thoai dung dan khi cuon nen to mau truoc moi khung hinh
+    window?.decorView?.let { decor ->
+        val color = Wallpaper.textColor(context)
+        decor.viewTreeObserver.addOnPreDrawListener {
+            Wallpaper.tint(decor, color)
+            true
+        }
+    }
+    val background = Wallpaper.panelDrawable(context) ?: return this
+    val inset = (16 * context.resources.displayMetrics.density).toInt()
+    window?.setBackgroundDrawable(InsetDrawable(background, inset))
+    blurBehind()
     return this
+}
+
+private var openPanels = 0
+
+/** Kieu kinh: lam nhoe man hinh app trong luc hop thoai mo, de nhin xuyen qua tam kinh ma chu van ro. */
+fun Dialog.blurBehind() {
+    if (Build.VERSION.SDK_INT < 31 || WeatherRepository(context).style == UiStyle.NORMAL) return
+    var owner: Context? = context
+    while (owner !is Activity) owner = (owner as? ContextWrapper)?.baseContext ?: return
+    val behind = owner.window.decorView
+    val dialog = window ?: return
+    dialog.setDimAmount(0.3f)
+    val radius = 8 * context.resources.displayMetrics.density
+    behind.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+    openPanels++
+    dialog.decorView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(view: View) = Unit
+
+        override fun onViewDetachedFromWindow(view: View) {
+            view.removeOnAttachStateChangeListener(this)
+            // Hop nay mo tiep hop khac thi van giu nhoe den khi dong het
+            if (--openPanels == 0) behind.setRenderEffect(null)
+        }
+    })
 }
 
 /** Nen anh cho kieu thuong va may khong ho tro kinh long. */

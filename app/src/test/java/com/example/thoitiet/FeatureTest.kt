@@ -73,6 +73,16 @@ class FeatureTest {
     }
 
     @Test
+    fun wallpaperForOtherOccasions() {
+        assertEquals("newyear", Holidays.wallpaper(date(2027, 1, 1)))
+        assertEquals("women", Holidays.wallpaper(date(2027, 10, 20)))
+        assertEquals("teacher", Holidays.wallpaper(date(2027, 11, 20)))
+        assertEquals("christmas", Holidays.wallpaper(date(2027, 12, 24)))
+        // 13/2/2029 la mung 1 Tet, Tet duoc uu tien hon Valentine
+        assertEquals("tet", Holidays.wallpaper(date(2029, 2, 13)))
+    }
+
+    @Test
     fun remindsNDaysBefore() {
         val events = listOf(LunarEvent("Giỗ ông", 1, 1))
         assertTrue(LunarRules.reminders(events, date(2027, 2, 3), 3).any { it.startsWith("Còn 3 ngày nữa: Giỗ ông") })
@@ -81,11 +91,10 @@ class FeatureTest {
     }
 
     @Test
-    fun bannerShowsTodayAndUpcoming() {
-        val events = listOf(LunarEvent("Giỗ ông", 1, 1))
-        assertEquals(listOf("🔔 Hôm nay: Giỗ ông"), LunarRules.banner(events, 3, date(2027, 2, 6)))
-        assertEquals(listOf("🔔 Còn 2 ngày: Giỗ ông"), LunarRules.banner(events, 3, date(2027, 2, 4)))
-        assertTrue(LunarRules.banner(events, 1, date(2027, 2, 4)).isEmpty())
+    fun solarTerms() {
+        assertEquals("Tiết Đông chí · Tiểu hàn từ 5/1", LunarCalendar.solarTermLine(date(2026, 12, 29)))
+        assertEquals("Lập xuân", LunarCalendar.solarTerm(date(2027, 2, 4)))
+        assertEquals("Xuân phân", LunarCalendar.solarTerm(date(2027, 3, 21)))
     }
 
     @Test
@@ -167,5 +176,12 @@ class FeatureTest {
             Advice.today(report(forecast("2027-03-%02d".format(it), 22, 28)), date(2027, 3, it)).single()
         }
         assertEquals(lines.size, lines.toSet().size)
+    }
+}
+
+class PaletteTest {
+    @Test
+    fun everyHolidayWallpaperHasItsOwnPalette() {
+        assertEquals(Wallpaper.holidayKeys, Palette.holidays.keys)
     }
 }

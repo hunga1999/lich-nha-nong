@@ -13,6 +13,7 @@
 
 **Lịch và nhắc nhở**
 - Lịch tháng dương kèm âm lịch, giờ hoàng đạo, ngày lễ Việt Nam
+- Tiết khí hiện tại và ngày sang tiết kế tiếp
 - Ngày cần nhớ theo âm lịch hoặc dương lịch, lặp hằng năm hoặc chỉ một lần
 - Gợi ý nhanh khi thêm ngày: Giỗ, Sinh nhật, Ngày cưới, Hẹn
 - Tạo nhắc nhanh: chạm vào ngày rồi bấm "Tạo nhắc", hoặc giữ tay vào ngày
@@ -21,8 +22,15 @@
 **Giao diện**
 - Widget thời tiết và widget lịch
 - Ba kiểu: bình thường, kính trong, kính mờ
+- Màu chữ: tự động theo ảnh nền, trắng, vàng, xanh, hồng hoặc tự pha
+- Hiệu ứng chữ: bóng, phát sáng, chuyển sắc
+- Màu lịch riêng cho ngày thường, cuối tuần, vòng hôm nay; màu nền cho ngày cần nhớ, lễ lớn, lễ thường
+- Mỗi theme ngày lễ có bộ màu mặc định riêng (khi màu chữ để Tự động)
+- Bảng chọn màu có vòng tròn màu, ARGB, nhập được mã #AARRGGBB
+- Cỡ chữ trong app và trên widget: nhỏ, vừa, lớn
+- Tab Cài đặt gom toàn bộ thiết lập
 - Hình nền theo thời tiết, hình vẽ sẵn hoặc ảnh của bạn
-- Tự đổi nền dịp Tết, Giỗ Tổ Hùng Vương, 30/4 – 1/5, 2/9 và Trung thu (tắt được)
+- Tự đổi nền dịp Tết, Giỗ Tổ, 30/4 – 1/5, 2/9, Trung thu, Vu lan, Tết Dương lịch, Valentine, 8/3, 20/10, 1/6, 20/11 và Giáng sinh (tắt được)
 
 ## Yêu cầu
 

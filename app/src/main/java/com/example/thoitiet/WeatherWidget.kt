@@ -1,5 +1,6 @@
 package com.example.thoitiet
 
+import android.graphics.Color
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -96,6 +97,13 @@ class WeatherWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.widgetLunar, if (hasCalendar) View.GONE else View.VISIBLE)
             val repository = WeatherRepository(context)
             val weather = repository.cached()
+            // Luon dat lai mau: ve de len widget cu thi mau truoc do van con
+            val ink = Wallpaper.textColor(context)
+            listOf(R.id.widgetClock, R.id.widgetDate, R.id.widgetTemp, R.id.widgetDesc, R.id.widgetAdvice)
+                .forEach { views.setTextColor(it, ink) }
+            views.setTextColor(R.id.widgetPlace, (ink and 0xFFFFFF) or 0xDD000000.toInt())
+            views.setTextColor(R.id.widgetLunar, if (ink == Color.WHITE) Color.parseColor("#FFE9A8") else ink)
+            views.setTextColor(R.id.widgetAqi, ink)
             // Chua co du lieu van phai doi nen theo kieu da chon
             views.setInt(
                 R.id.widgetRoot, "setBackgroundResource",

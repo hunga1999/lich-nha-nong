@@ -65,11 +65,21 @@ object Holidays {
         val solarKey = (date.get(Calendar.MONTH) + 1) * 100 + date.get(Calendar.DAY_OF_MONTH)
         if (solarKey in 429..501 || solarKey in 901..903) return "national"
         val today = LunarCalendar.of(date)
-        if (today.leap) return null
-        return when (today.month * 100 + today.day) {
-            in 1223..1230, in 101..105 -> "tet" // tu Ong Cong Ong Tao den mung 5
-            in 308..310 -> "hungking"
-            in 813..815 -> "midautumn"
+        // Le am lich lon duoc uu tien hon cac ngay ky niem duong lich
+        val lunarKey = if (today.leap) 0 else today.month * 100 + today.day
+        when (lunarKey) {
+            in 1223..1230, in 101..105 -> return "tet" // tu Ong Cong Ong Tao den mung 5
+            in 308..310 -> return "hungking"
+            in 714..715 -> return "vulan"
+            in 813..815 -> return "midautumn"
+        }
+        return when (solarKey) {
+            1231, 101 -> "newyear"
+            213, 214 -> "valentine"
+            307, 308, 1019, 1020 -> "women"
+            601 -> "children"
+            1119, 1120 -> "teacher"
+            in 1223..1225 -> "christmas"
             else -> null
         }
     }

@@ -27,6 +27,15 @@ class HourChartView(context: Context, attrs: AttributeSet?) : View(context, attr
         textSize = 11 * resources.displayMetrics.scaledDensity
     }
 
+    /** Mau chu cua bieu do, theo mau chu nguoi dung chon. */
+    var ink: Int
+        get() = text.color
+        set(value) {
+            if (value == text.color) return
+            text.color = value
+            invalidate()
+        }
+
     fun show(values: List<Hour>) {
         hours = values
         contentDescription = if (values.isEmpty()) null else

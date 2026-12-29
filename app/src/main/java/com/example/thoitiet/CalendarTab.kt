@@ -1,6 +1,10 @@
 package com.example.thoitiet
 
+import android.view.ViewGroup
 import android.app.AlertDialog
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.text.Spannable
 import android.graphics.Color
 import android.graphics.Typeface
 import android.text.InputType
@@ -295,6 +299,20 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
         grid.removeAllViews()
         val inflater = LayoutInflater.from(root.context)
         val events = store.all()
+        val accent = Wallpaper.textColor(root.context)
+        val weekday = Wallpaper.weekdayColor(root.context)
+        val weekend = Wallpaper.weekendColor(root.context)
+        val todayColor = Wallpaper.todayColor(root.context)
+        // Hang T2..CN nam ngay tren luoi ngay
+        val heading = (root.findViewById<View>(R.id.monthGrid).parent as ViewGroup).getChildAt(0) as ViewGroup
+        for (column in 0 until heading.childCount) {
+            val label = heading.getChildAt(column) as TextView
+            label.setTag(R.id.originalColor, Wallpaper.KEEP_COLOR)
+            label.setTextColor(if (column >= 5) weekend else weekday)
+        }
+        root.findViewById<TextView>(R.id.monthTitle).setTextColor(accent)
+        root.findViewById<TextView>(R.id.dateDetail).setTextColor(accent)
+        root.findViewById<TextView>(R.id.monthHolidays).setTextColor(accent)
         val today = key(Calendar.getInstance())
         val chosen = key(selected)
         // Tuan bat dau tu Thu Hai
@@ -316,11 +334,13 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
                     // Mung 1 ghi ca thang; mung 1 va ram to vang
                     lunarText.text = if (lunar.day == 1) "1/${lunar.month}" else "${lunar.day}"
                     if (lunar.day == 1 || lunar.day == 15) lunarText.setTextColor(GOLD)
-                    if (column >= 5) solarText.setTextColor(GOLD) // T7, CN
+                    solarText.setTextColor(if (column >= 5) weekend else weekday) // T7, CN
                     if (key(date) == today) cell.setBackgroundResource(R.drawable.ring_today)
                     if (key(date) == chosen && chosen != today) cell.setBackgroundResource(R.drawable.bg_selected)
                     Holidays.of(date).firstOrNull()?.let {
-                        solarText.setTextColor(if (it.dayOff) HOLIDAY else FESTIVAL)
+                        solarText.setTextColor(
+                            if (it.dayOff) Wallpaper.holidayColor(root.context) else Wallpaper.festivalColor(root.context)
+                        )
                     }
                     if (lunar.day == 1 || lunar.day == 15) lunarText.setTypeface(null, Typeface.BOLD)
                     // Ngay can nho: vien cam manh va cham cam
@@ -330,9 +350,35 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
                             setSpan(ForegroundColorSpan(EVENT), 0, this.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                         })
                     }
+                    val marked = events.any { LunarRules.matches(date, it) }
+                    val fill = if (key(date) == today) null
+                        else Wallpaper.dayFill(root.context, marked, Holidays.of(date).firstOrNull())
+                    if (fill != null) {
+                        val density = root.resources.displayMetrics.density
+                        cell.background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(fill)
+                            // Ngay dang chon them vien trang
+                            if (key(date) == chosen) setStroke((2 * density).toInt(), Color.WHITE)
+                        }
+                        val ink = Wallpaper.onFill(fill)
+                        solarText.setTextColor(ink)
+                        lunarText.setTextColor(ink)
+                        // Cham cam tren nen mau se chim, to theo mau chu
+                        (lunarText.text as? Spannable)?.let { label ->
+                            label.getSpans(0, label.length, ForegroundColorSpan::class.java).forEach { span ->
+                                label.setSpan(ForegroundColorSpan(ink), label.getSpanStart(span), label.getSpanEnd(span), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                                label.removeSpan(span)
+                            }
+                        }
+                    }
                     if (key(date) == today) {
-                        solarText.setTextColor(Color.WHITE)
-                        lunarText.setTextColor(Color.WHITE)
+                        // Chua chon mau thi giu vong xanh mac dinh
+                        if (todayColor != null) cell.backgroundTintList = ColorStateList.valueOf(todayColor)
+                        val light = todayColor != null && Color.luminance(todayColor) >= 0.35f
+                        val onToday = if (light) Color.parseColor("#1F2440") else Color.WHITE
+                        solarText.setTextColor(onToday)
+                        lunarText.setTextColor(onToday)
                         solarText.setTypeface(null, Typeface.BOLD)
                     }
                     cell.setOnClickListener {
@@ -387,7 +433,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
         root.findViewById<TextView>(R.id.addForDay).text = "+ Tạo nhắc cho ngày $day/$month"
     }
 
-    private companion object {
+    companion object {
         val GOLD = Color.parseColor("#FFE082")
         val HOLIDAY = Color.parseColor("#FF8A80")
         val FESTIVAL = Color.parseColor("#80DEEA")
