@@ -537,8 +537,8 @@ class MainActivity : ComponentActivity() {
 
     /** Nut duoi day va man hinh tuong ung, theo thu tu tu trai sang. */
     private fun tabs() = listOf(
-        findViewById<View>(R.id.tabWeather) to findViewById<View>(R.id.weatherTab),
         findViewById<View>(R.id.tabCalendar) to findViewById<View>(R.id.calendarTab),
+        findViewById<View>(R.id.tabWeather) to findViewById<View>(R.id.weatherTab),
         findViewById<View>(R.id.tabSettings) to findViewById<View>(R.id.settingsTab),
     )
 
@@ -1041,7 +1041,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val KEY_TAB = "tab"
-        private const val CALENDAR = 1
+        private const val CALENDAR = 0
         private const val CUSTOM = 5
         private const val GLOW = 10
         const val KEY_CALENDAR = "calendar"
