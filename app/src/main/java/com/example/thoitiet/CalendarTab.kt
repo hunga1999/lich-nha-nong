@@ -12,6 +12,9 @@ import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.text.SpannableStringBuilder
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.NumberPicker
@@ -465,6 +468,9 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
                 if (marked) add("có ngày cần nhớ: " + saved.joinToString(", ") { it.title })
             }.joinToString(", ")
         }
+        // Dang o hom nay roi thi khong can nut quay ve
+        root.findViewById<View>(R.id.goToday).visibility =
+            if (chosen == today && today.startsWith("%04d-%02d".format(Locale.US, year, number))) View.GONE else View.VISIBLE
         renderDetail(events, formatter)
         renderHolidays(holidayLines)
         renderEvents(events.size)
@@ -474,8 +480,15 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
     private fun renderHolidays(lines: List<String>) {
         val view = root.findViewById<TextView>(R.id.monthHolidays)
         view.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
-        view.text = "Ngày lễ trong tháng\n" + lines.joinToString("\n")
+        view.text = headed("Ngày lễ trong tháng", lines.joinToString("\n"), 1.1f)
     }
+
+    /** Dong dau dam lam tieu de, phan con lai chu thuong. */
+    private fun headed(title: String, body: String, scale: Float, color: Int? = null) =
+        SpannableStringBuilder("$title\n$body").apply {
+            val spans = listOfNotNull(StyleSpan(Typeface.BOLD), RelativeSizeSpan(scale), color?.let(::ForegroundColorSpan))
+            spans.forEach { setSpan(it, 0, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        }
 
     private fun renderDetail(events: List<LunarEvent>, formatter: SimpleDateFormat) {
         val day = selected.get(Calendar.DAY_OF_MONTH)
@@ -483,16 +496,18 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
         val year = selected.get(Calendar.YEAR)
         val lunar = LunarCalendar.convert(day, month, year)
         val title = SimpleDateFormat("EEEE, dd/MM/yyyy", Locale("vi", "VN")).format(selected.time)
-        val lines = mutableListOf(title, lunar.full, "Ngày ${LunarCalendar.dayName(day, month, year)}")
+        val lines = mutableListOf("${lunar.full} · Ngày ${LunarCalendar.dayName(day, month, year)}")
         Holidays.names(selected)?.let { lines += "🎉 $it" }
-        lines += "Giờ hoàng đạo: " + LunarCalendar.luckyHours(day, month, year).joinToString(", ")
         events.filter { LunarRules.matches(selected, it) }.forEach { lines += "⭕ ${it.title}" }
         // Ngay nam trong du bao thi kem thoi tiet
         val key = formatter.format(selected.time)
         repository.cached()?.days?.firstOrNull { it.date == key }?.let {
             lines += "Thời tiết: ${WeatherCodes.text(it.code)}, ${it.min}° / ${it.max}°, mưa ${it.rain}%"
         }
-        root.findViewById<TextView>(R.id.dateDetail).text = lines.joinToString("\n")
+        val hours = LunarCalendar.luckyHours(day, month, year).chunked(3).joinToString("\n") { it.joinToString("  ·  ") }
+        root.findViewById<TextView>(R.id.dateDetail).text =
+            headed(title.replaceFirstChar { it.uppercase() }, lines.joinToString("\n"), 1.25f)
+                .append("\n").append(headed("Giờ hoàng đạo", hours, 1f, GOLD))
         root.findViewById<TextView>(R.id.addForDay).text = "+ Tạo nhắc cho ngày $day/$month"
     }
 

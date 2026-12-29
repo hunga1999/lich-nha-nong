@@ -9,4 +9,10 @@
     <string name="pin_unsupported">Màn hình chính này không hỗ trợ thêm nhanh. Nhấn giữ màn hình chính → Tiện ích → Lịch Nhà Nông.</string>
     <string name="calendar_widget_label">Lịch âm dương</string>
     <string name="calendar_widget_description">Lịch tháng âm dương, khoanh tròn ngày cần nhớ</string>
+    <string name="tear_mini_widget_label">Lịch bloc nhỏ</string>
+    <string name="tear_mini_widget_description">Tờ lịch gọn: ngày tháng năm dương lịch và âm lịch</string>
+    <string name="tear_red_widget_label">Tờ lịch đỏ</string>
+    <string name="tear_photo_widget_label">Lịch ảnh nhỏ</string>
+    <string name="tear_widget_label">Lịch bloc</string>
+    <string name="tear_widget_description">Tờ lịch xé hằng ngày: âm lịch, giờ tốt, việc nên làm, thời tiết</string>
 </resources>

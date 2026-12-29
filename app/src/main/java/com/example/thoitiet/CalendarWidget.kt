@@ -100,9 +100,9 @@ class CalendarWidget : AppWidgetProvider() {
         private val BROWSING = setOf(
             ACTION_DAY, ACTION_PICKER, ACTION_YEAR_PREVIOUS, ACTION_YEAR_NEXT, ACTION_MONTH, ACTION_PREVIOUS, ACTION_NEXT
         )
-        private const val BROWSE_TIME = 60_000L
+        private const val BROWSE_TIME = 30_000L
 
-        /** Xem ngay hay thang khac chi la tam: khoang mot phut sau lan bam cuoi thi widget tu ve hom nay. */
+        /** Xem ngay hay thang khac chi la tam: khoang nua phut sau lan bam cuoi thi widget tu ve hom nay. */
         private fun returnToTodayLater(context: Context) {
             val now = System.currentTimeMillis()
             prefs(context).edit { putLong("touchedAt", now) }
@@ -209,6 +209,9 @@ class CalendarWidget : AppWidgetProvider() {
 
         fun updateAll(context: Context) {
             val app = context.applicationContext
+            // Lich bloc dung chung du lieu nen ve lai cung luc
+            TearWidget.updateAll(app)
+            TearMiniWidget.updateAll(app)
             WidgetThread.run {
                 val manager = AppWidgetManager.getInstance(app)
                 val ids = manager.getAppWidgetIds(ComponentName(app, CalendarWidget::class.java))

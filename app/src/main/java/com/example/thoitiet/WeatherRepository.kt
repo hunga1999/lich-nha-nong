@@ -303,9 +303,10 @@ class WeatherRepository(private val context: Context) {
 
         // Khong tra duoc: neu van o gan cho cu (khoang 1 km) thi giu ten cu
         val old = savedLocation()
-        val oldName = prefs.getString("place", null)
+        // Ban cu luu toa do lam ten khi khong tra duoc, khong dung lai
+        val oldName = prefs.getString("place", null)?.takeUnless { Regex("[-\\d., ]+").matches(it) }
         val near = old != null && abs(old.first - lat) < 0.01 && abs(old.second - lon) < 0.01
-        return if (near && oldName != null) oldName else "%.3f, %.3f".format(Locale.US, lat, lon)
+        return if (near && oldName != null) oldName else "Vị trí của tôi"
     }
 
     private fun parse(json: String, place: String, updatedAt: Long, now: Long = System.currentTimeMillis()): Weather {

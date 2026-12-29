@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vach vang o mep tren nua do -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="#FFFFD54F" /></shape></item>
+    <item android:top="2dp"><shape><solid android:color="#FFB71C1C" /></shape></item>
+</layer-list>

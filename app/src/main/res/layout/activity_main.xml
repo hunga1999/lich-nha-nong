@@ -6,7 +6,7 @@
 <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
 
 <ScrollView
-    android:id="@+id/weatherTab"
+    android:id="@+id/weatherTab" android:requiresFadingEdge="vertical" android:fadingEdgeLength="28dp"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -108,8 +108,8 @@
                 android:orientation="horizontal" android:padding="8dp" />
         </HorizontalScrollView>
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#E6FFFFFF" android:textSize="15sp" android:text="Biểu đồ nhiệt độ (đường) và khả năng mưa (cột)" android:fontFamily="sans-serif-medium" android:layout_marginTop="24dp" android:layout_marginBottom="10dp" android:layout_marginStart="4dp" />
-        <com.example.thoitiet.HourChartView android:id="@+id/chart" android:layout_width="match_parent" android:layout_height="170dp"
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#E6FFFFFF" android:textSize="15sp" android:text="Nhiệt độ và khả năng mưa" android:fontFamily="sans-serif-medium" android:layout_marginTop="24dp" android:layout_marginBottom="10dp" android:layout_marginStart="4dp" />
+        <com.example.thoitiet.HourChartView android:id="@+id/chart" android:layout_width="match_parent" android:layout_height="190dp"
             android:paddingHorizontal="4dp" android:tag="card" android:background="@drawable/card_clear" />
 
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#E6FFFFFF" android:textSize="15sp" android:text="7 ngày tới" android:fontFamily="sans-serif-medium" android:layout_marginTop="24dp" android:layout_marginBottom="10dp" android:layout_marginStart="4dp" />
@@ -121,7 +121,7 @@
     </LinearLayout>
 </ScrollView>
 
-<ScrollView android:id="@+id/calendarTab" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
+<ScrollView android:id="@+id/calendarTab" android:requiresFadingEdge="vertical" android:fadingEdgeLength="28dp" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:orientation="horizontal">
             <TextView android:id="@+id/addEvent" android:layout_width="0dp" android:layout_height="match_parent" android:minHeight="48dp" android:layout_weight="1" android:gravity="center"
@@ -150,7 +150,7 @@
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="15sp" android:id="@+id/monthHolidays" android:layout_marginTop="12dp" android:padding="18dp" android:lineSpacingExtra="6dp" android:tag="card" android:background="@drawable/card_clear" />
     </LinearLayout>
 </ScrollView>
-<ScrollView android:id="@+id/settingsTab" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
+<ScrollView android:id="@+id/settingsTab" android:requiresFadingEdge="vertical" android:fadingEdgeLength="28dp" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#E6FFFFFF" android:textSize="15sp" android:text="Thông báo" android:fontFamily="sans-serif-medium" android:layout_marginTop="4dp" android:layout_marginBottom="10dp" android:layout_marginStart="4dp" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"

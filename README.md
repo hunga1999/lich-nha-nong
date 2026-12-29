@@ -44,7 +44,7 @@ App có ba tab ở cuối màn hình.
 
 ## Widget
 
-Có widget thời tiết và widget lịch. Vào **Cài đặt → Thêm widget ra màn hình chính**.
+Có widget thời tiết, widget lịch tháng và widget **lịch bloc** (tờ lịch xé hằng ngày: ngày dương, ngày âm, can chi, trực, giờ hoàng đạo, việc nên làm và nên tránh, hướng xuất hành, thời tiết, ca dao tục ngữ, ngày này năm xưa). Trên lịch bloc, chạm dải bên trái để lùi ngày, dải bên phải để sang ngày, chạm số ngày để về hôm nay; còn ba mẫu nhỏ 2×3 chỉ có ngày tháng năm dương lịch và âm lịch; để yên khoảng nửa phút thì widget lịch tự về hôm nay. Vào **Cài đặt → Thêm widget ra màn hình chính**.
 
 ## Hình nền ngày lễ
 
@@ -77,6 +77,10 @@ Nếu đường dẫn dự án có dấu tiếng Việt và build hoặc test b�
 ## Dữ liệu
 
 Dữ liệu thời tiết từ [open-meteo.com](https://open-meteo.com). Âm lịch tính theo thuật toán của Hồ Ngọc Đức (múi giờ +7).
+
+## Nguồn hình
+
+Tranh trong app được vẽ bằng mã Python với sự hỗ trợ của AI. Bản đồ trong hình nền ngày Giỗ Tổ (`wall_hungking.webp`) lấy từ [Flag map of Vietnam.svg](https://commons.wikimedia.org/wiki/File:Flag_map_of_Vietnam.svg) (phạm vi công cộng).
 
 ## Giấy phép
 

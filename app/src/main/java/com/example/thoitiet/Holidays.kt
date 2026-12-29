@@ -28,6 +28,7 @@ object Holidays {
         1013 to Holiday("Doanh nhân Việt Nam"),
         1020 to Holiday("Phụ nữ Việt Nam"),
         1120 to Holiday("Nhà giáo Việt Nam"),
+        1124 to Holiday("Ngày Văn hóa Việt Nam"),
         1222 to Holiday("Quân đội Nhân dân"),
         1224 to Holiday("Lễ Giáng sinh")
     )
@@ -46,10 +47,17 @@ object Holidays {
         1223 to Holiday("Ông Công Ông Táo")
     )
 
+    // Ngay moi duoc nghi, tinh tu nam co hieu luc: 24/11 theo Nghi quyet 28/2026/QH16, 27/7 theo Luat 52/2026/QH16
+    private val dayOffSince = mapOf(1124 to 2026, 727 to 2027)
+
     /** Cac le roi vao ngay duong [date], ngay nghi xep truoc. */
     fun of(date: Calendar): List<Holiday> {
         val found = mutableListOf<Holiday>()
-        solar[(date.get(Calendar.MONTH) + 1) * 100 + date.get(Calendar.DAY_OF_MONTH)]?.let { found += it }
+        val key = (date.get(Calendar.MONTH) + 1) * 100 + date.get(Calendar.DAY_OF_MONTH)
+        solar[key]?.let { holiday ->
+            val since = dayOffSince[key]
+            found += if (since != null && date.get(Calendar.YEAR) >= since) holiday.copy(dayOff = true) else holiday
+        }
         val today = LunarCalendar.of(date)
         if (!today.leap) {
             lunar[today.month * 100 + today.day]?.let { found += it }

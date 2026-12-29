@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quyen lich: gay dong dinh dung yen, to lich truot len xuong ben duoi khi doi ngay -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/tear_book" android:orientation="vertical"
+    android:paddingLeft="7dp" android:paddingRight="7dp" android:paddingBottom="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="22dp" android:gravity="center" android:orientation="horizontal">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="●" android:textColor="#FFFFD54F" android:textSize="13sp" android:shadowColor="#80000000" android:shadowRadius="3" android:shadowDx="0" android:shadowDy="2" android:importantForAccessibility="no" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="3" android:gravity="center" android:maxLines="1" android:text="VẠN SỰ NHƯ Ý" android:textColor="#FFFFE082" android:textSize="11sp" android:textStyle="bold" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="●" android:textColor="#FFFFD54F" android:textSize="13sp" android:shadowColor="#80000000" android:shadowRadius="3" android:shadowDx="0" android:shadowDy="2" android:importantForAccessibility="no" />
+    </LinearLayout>
+    <!-- Duoi cung la to dang xem; hai lop tren chi hien khi lat: mot lop keo len, mot lop keo xuong -->
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <FrameLayout android:id="@+id/tearBase" android:layout_width="match_parent" android:layout_height="match_parent" />
+        <ViewFlipper android:id="@+id/tearUp" android:layout_width="match_parent" android:layout_height="match_parent" android:inAnimation="@anim/tear_up" android:visibility="gone">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                <FrameLayout android:id="@+id/tearUpPage" android:layout_width="match_parent" android:layout_height="match_parent" />
+                <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:layout_gravity="bottom" android:background="@drawable/tear_edge" android:importantForAccessibility="no" />
+            </FrameLayout>
+        </ViewFlipper>
+        <ViewFlipper android:id="@+id/tearDown" android:layout_width="match_parent" android:layout_height="match_parent" android:inAnimation="@anim/tear_down" android:visibility="gone">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+                <FrameLayout android:id="@+id/tearDownPage" android:layout_width="match_parent" android:layout_height="match_parent" />
+                <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:layout_gravity="bottom" android:background="@drawable/tear_edge" android:importantForAccessibility="no" />
+            </FrameLayout>
+        </ViewFlipper>
+        <!-- Cham mep trai de lui ngay, mep phai de sang ngay, moi ben mot phan muoi be ngang -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:baselineAligned="false" android:orientation="horizontal">
+            <TextView android:id="@+id/tearPrevious" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="3" android:contentDescription="Ngày trước" />
+            <ImageView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="4" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/tearNext" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="3" android:contentDescription="Ngày sau" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

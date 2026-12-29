@@ -1,5 +1,9 @@
 package com.example.thoitiet
 
+import android.text.style.RelativeSizeSpan
+import android.text.style.ForegroundColorSpan
+import android.text.Spanned
+import android.text.SpannableStringBuilder
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.core.graphics.ColorUtils
 import android.view.Gravity
@@ -1037,8 +1041,8 @@ class MainActivity : ComponentActivity() {
     private fun addWidget() {
         AlertDialog.Builder(this)
             .setTitle("Chọn widget")
-            .setItems(arrayOf("Thời tiết (4×2)", "Lịch (4×4)")) { _, index ->
-                pinWidget(if (index == 0) WeatherWidget::class.java else CalendarWidget::class.java)
+            .setItems(arrayOf("Thời tiết (4×2)", "Lịch tháng (4×4)", "Lịch bloc xé hằng ngày (4×5)", "Lịch bloc nhỏ (2×3)", "Tờ lịch đỏ (2×3)", "Lịch ảnh nhỏ (2×3)")) { _, index ->
+                pinWidget(listOf(WeatherWidget::class.java, CalendarWidget::class.java, TearWidget::class.java, *TearMiniWidget.STYLES.toTypedArray())[index])
             }
             .show()
             .themed()
@@ -1270,8 +1274,13 @@ class MainActivity : ComponentActivity() {
         weather.days.take(7).forEach { day ->
             val item = layoutInflater.inflate(R.layout.item_day, days, false)
             item.findViewById<TextView>(R.id.dayName).text =
-                (if (day.date == today) "Hôm nay" else dayLabel(day.date, "EEE dd/MM")) +
-                    "\nÂL ${LunarCalendar.of(day.date).short}"
+                SpannableStringBuilder(if (day.date == today) "Hôm nay" else dayLabel(day.date, "EEE dd/MM")).apply {
+                    // Ngay am la thong tin phu: chu nho va nhat hon
+                    val start = length
+                    append("\nÂL ${LunarCalendar.of(day.date).short}")
+                    setSpan(RelativeSizeSpan(0.82f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(ForegroundColorSpan(0xB3FFFFFF.toInt()), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
             item.findViewById<ImageView>(R.id.dayIcon).setImageResource(WeatherCodes.icon(day.code, true))
             item.findViewById<TextView>(R.id.dayRain).text = "${day.rain}%"
             item.findViewById<TextView>(R.id.dayTemp).text = "${day.min}° / ${day.max}°"

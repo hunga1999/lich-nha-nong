@@ -2,8 +2,10 @@ package com.example.thoitiet
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 
@@ -19,6 +21,7 @@ class HourChartView(context: Context, attrs: AttributeSet?) : View(context, attr
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
     }
+    private val area = Paint(Paint.ANTI_ALIAS_FLAG)
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x8881D4FA.toInt() }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -45,29 +48,52 @@ class HourChartView(context: Context, attrs: AttributeSet?) : View(context, attr
 
     override fun onDraw(canvas: Canvas) {
         if (hours.size < 2) return
-        val inset = 10 * density // chua cho cho nhan o hai mep
+        val inset = 18 * density // chua cho cho nhan va goc bo cua the
         val step = (width - 2 * inset) / hours.size
         val low = hours.minOf { it.temp }
         val range = (hours.maxOf { it.temp } - low).coerceAtLeast(1)
-        val top = 24 * density
-        val bottom = height - 22 * density
+        val top = 36 * density
+        val bottom = height - 32 * density
         val tempBottom = bottom - 28 * density
         fun x(index: Int) = inset + step * (index + 0.5f)
         fun y(temp: Int) = tempBottom - (temp - low) / range.toFloat() * (tempBottom - top)
+
+        // Do doc tai moi gio: dinh va day thi nam ngang, doan dang len hoac xuong thi noi thang hai ben
+        fun slope(index: Int): Float {
+            if (index == 0 || index == hours.lastIndex) return 0f
+            val before = y(hours[index].temp) - y(hours[index - 1].temp)
+            val after = y(hours[index + 1].temp) - y(hours[index].temp)
+            return if (before * after <= 0) 0f else 2 * before * after / (before + after)
+        }
 
         val path = Path()
         hours.forEachIndexed { index, hour ->
             val barTop = bottom - hour.rain / 100f * (bottom - top) * 0.55f
             canvas.drawRoundRect(x(index) - step * 0.3f, barTop, x(index) + step * 0.3f, bottom, 2 * density, 2 * density, bar)
-            if (index == 0) path.moveTo(x(index), y(hour.temp)) else path.lineTo(x(index), y(hour.temp))
+            // Duong cong muot, khong vuot qua nhiet do that (xem slope)
+            if (index == 0) path.moveTo(x(0), y(hour.temp)) else {
+                path.cubicTo(
+                    x(index - 1) + step / 3, y(hours[index - 1].temp) + slope(index - 1) / 3,
+                    x(index) - step / 3, y(hour.temp) - slope(index) / 3, x(index), y(hour.temp)
+                )
+            }
         }
+        area.shader = LinearGradient(0f, top, 0f, bottom, 0x55FFE082, 0x00FFE082, Shader.TileMode.CLAMP)
+        canvas.drawPath(Path(path).apply {
+            lineTo(x(hours.lastIndex), bottom)
+            lineTo(x(0), bottom)
+            close()
+        }, area)
         canvas.drawPath(path, line)
         // Ghi nhan cach 3 gio cho do chu
         hours.indices.step(3).forEach {
             val hour = hours[it]
             canvas.drawCircle(x(it), y(hour.temp), 3 * density, dot)
-            canvas.drawText("${hour.temp}°", x(it), y(hour.temp) - 8 * density, text)
-            canvas.drawText(hour.time.take(2) + "h", x(it), height - 6 * density, text)
+            // Doan doc thi nang nhan len khoi duong ke
+            val peak = maxOf(hour.temp.toFloat(), (hour.temp + (hours.getOrNull(it + 1)?.temp ?: hour.temp)) / 2f, (hour.temp + (hours.getOrNull(it - 1)?.temp ?: hour.temp)) / 2f)
+            val label = tempBottom - (peak - low) / range * (tempBottom - top)
+            canvas.drawText("${hour.temp}°", x(it), label - 9 * density, text)
+            canvas.drawText(hour.time.take(2) + "h", x(it), height - 14 * density, text)
         }
     }
 }

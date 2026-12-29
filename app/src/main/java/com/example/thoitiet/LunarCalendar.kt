@@ -145,6 +145,15 @@ object LunarCalendar {
         return TERMS[floor(sunAngle(number + 1) / PI * 12).toInt() % 24]
     }
 
+    /** Chi cua thang theo tiet khi (Lap xuan mo thang Dan = 2), dung de tinh truc cua ngay. */
+    fun termMonth(calendar: Calendar): Int {
+        val number = julianDay(
+            calendar.get(Calendar.DAY_OF_MONTH), calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.YEAR)
+        )
+        val degrees = sunAngle(number + 1) * 180 / PI
+        return (floor((degrees + 45) % 360 / 30).toInt() + 2) % 12
+    }
+
     /** Tiet dang dien ra va ngay bat dau tiet ke tiep. */
     fun solarTermLine(today: Calendar = Calendar.getInstance()): String {
         val current = solarTerm(today)

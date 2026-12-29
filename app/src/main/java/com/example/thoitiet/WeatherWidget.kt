@@ -161,7 +161,8 @@ class WeatherWidget : AppWidgetProvider() {
             views.setCharSequence(R.id.widgetDate, "setFormat24Hour", dateFormat)
             views.setTextViewText(R.id.widgetLunar, LunarCalendar.today().full)
             // Da co widget lich thi am lich nam o do roi, an di de nhuong cho cho loi nhac
-            val hasCalendar = manager.getAppWidgetIds(ComponentName(context, CalendarWidget::class.java)).isNotEmpty()
+            val hasCalendar = (listOf(CalendarWidget::class.java, TearWidget::class.java) + TearMiniWidget.STYLES)
+                .any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
             views.setViewVisibility(R.id.widgetLunar, if (hasCalendar) View.GONE else View.VISIBLE)
             val repository = WeatherRepository(context)
             val weather = repository.cached()
