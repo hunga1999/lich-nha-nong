@@ -100,15 +100,15 @@ class CalendarWidget : AppWidgetProvider() {
         private val BROWSING = setOf(
             ACTION_DAY, ACTION_PICKER, ACTION_YEAR_PREVIOUS, ACTION_YEAR_NEXT, ACTION_MONTH, ACTION_PREVIOUS, ACTION_NEXT
         )
-        private const val BROWSE_TIME = 5 * 60_000L
+        private const val BROWSE_TIME = 60_000L
 
-        /** Xem ngay hay thang khac chi la tam: vai phut sau lan bam cuoi thi widget tu ve hom nay. */
+        /** Xem ngay hay thang khac chi la tam: khoang mot phut sau lan bam cuoi thi widget tu ve hom nay. */
         private fun returnToTodayLater(context: Context) {
             val now = System.currentTimeMillis()
             prefs(context).edit { putLong("touchedAt", now) }
             // Cung PendingIntent nen moi lan bam la hen lai tu dau
             context.getSystemService(AlarmManager::class.java)
-                .setWindow(AlarmManager.RTC, now + BROWSE_TIME, 60_000, broadcast(context, ACTION_TODAY))
+                .set(AlarmManager.RTC, now + BROWSE_TIME, broadcast(context, ACTION_TODAY))
         }
 
         private fun prefs(context: Context) = context.getSharedPreferences("calendar_widget", Context.MODE_PRIVATE)
@@ -383,8 +383,12 @@ class CalendarWidget : AppWidgetProvider() {
                 Locale.US, shownYear, shownMonth, shownDay
             )
             val open = openApp(context, 10, date, false)
-            listOf(R.id.calendarRoot, R.id.calendarToday, R.id.calendarLucky, R.id.calendarReminder, R.id.calendarUpcoming)
-                .forEach { views.setOnClickPendingIntent(it, open) }
+            // Dang xem ngay hay thang khac thi cham cho trong la ve hom nay, khong thi mo app
+            val browsing = selected(context) != null || offset(context) != 0
+            val blank = if (browsing) broadcast(context, ACTION_TODAY) else open
+            listOf(R.id.calendarRoot, R.id.calendarToday, R.id.calendarLucky)
+                .forEach { views.setOnClickPendingIntent(it, blank) }
+            listOf(R.id.calendarReminder, R.id.calendarUpcoming).forEach { views.setOnClickPendingIntent(it, open) }
             views.setOnClickPendingIntent(R.id.calendarAdd, openApp(context, 11, date, true))
             return views
         }
