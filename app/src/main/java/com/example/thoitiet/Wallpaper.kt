@@ -16,6 +16,7 @@ import android.os.Build
 import androidx.core.content.edit
 import androidx.core.graphics.scale
 import java.io.File
+import java.util.Calendar
 
 /** Hinh nen cua app: theo thoi tiet, cac hinh ve san, hoac anh cua nguoi dung. */
 object Wallpaper {
@@ -28,6 +29,10 @@ object Wallpaper {
         Triple("forest", "Rừng thông", R.drawable.wall_forest),
         Triple("blossom", "Hoa đào", R.drawable.wall_blossom),
         Triple("night", "Đêm trăng", R.drawable.wall_night),
+        Triple("tet", "Tết", R.drawable.wall_tet),
+        Triple("hungking", "Giỗ Tổ", R.drawable.wall_hungking),
+        Triple("national", "Cờ đỏ", R.drawable.wall_national),
+        Triple("midautumn", "Trung thu", R.drawable.wall_midautumn),
     )
 
     /** Ban ro va ban lam nhoe san (cho kinh mo). */
@@ -41,11 +46,19 @@ object Wallpaper {
 
     fun select(context: Context, key: String) = prefs(context).edit { putString("key", key) }
 
+    fun followsHolidays(context: Context) = prefs(context).getBoolean("holiday", true)
+
+    fun followHolidays(context: Context, follow: Boolean) = prefs(context).edit { putBoolean("holiday", follow) }
+
+    /** Hinh dang hien: dip le thi theo ngay le (neu bat), con lai theo lua chon cua nguoi dung. */
+    fun effective(context: Context): String =
+        Holidays.wallpaper(Calendar.getInstance())?.takeIf { followsHolidays(context) } ?: selected(context)
+
     fun photoFile(context: Context) = File(context.filesDir, "wallpaper.jpg")
 
     /** Anh nen dang chon, null la nen theo thoi tiet. */
     fun current(context: Context): Picture? {
-        val key = selected(context)
+        val key = effective(context)
         if (key == AUTO) return null
         cached?.let { if (it.first == key) return it.second }
         val source = if (key == PHOTO) {

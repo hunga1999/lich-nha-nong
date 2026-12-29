@@ -7,8 +7,10 @@ import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.NumberPicker
+import android.widget.ScrollView
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
@@ -27,6 +29,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
         root.findViewById<View>(R.id.showEvents).setOnClickListener { showEvents() }
         root.findViewById<View>(R.id.monthTitle).setOnClickListener { pickMonth() }
         root.findViewById<View>(R.id.addEvent).setOnClickListener { addEvent() }
+        root.findViewById<View>(R.id.addForDay).setOnClickListener { addEvent() }
         root.findViewById<View>(R.id.prevMonth).setOnClickListener { move(-1) }
         root.findViewById<View>(R.id.nextMonth).setOnClickListener { move(1) }
         root.findViewById<View>(R.id.goToday).setOnClickListener {
@@ -72,6 +75,30 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
         val lunarChoice = choice("Âm lịch")
         val solarChoice = choice("Dương lịch")
         var solar = editing?.solar ?: false // uu tien am lich
+        val yearly = CheckBox(context).apply {
+            text = "Lặp lại hằng năm"
+            textSize = 15f
+            isChecked = editing?.once == null
+        }
+        val note = TextView(context).apply {
+            textSize = 13f
+            alpha = 0.8f
+        }
+        /** Ngay se nhac neu chi nhac mot lan. Sua ma khong doi ngay thi giu nguyen ngay cu. */
+        fun onceDate(): String? {
+            val old = editing?.once
+            val same = editing?.day == day.value && editing.month == month.value && editing.solar == solar
+            if (old != null && same) return old
+            return LunarRules.onceDate(LunarEvent("", day.value, month.value, solar), selected)
+        }
+        fun showNote() {
+            val date = if (yearly.isChecked) null else onceDate()
+            note.text = if (date == null) "Năm nào cũng nhắc vào ngày này"
+                else "Chỉ nhắc một lần vào ${LunarRules.shortDate(date)} (dương lịch)"
+        }
+        yearly.setOnCheckedChangeListener { _, _ -> showNote() }
+        day.setOnValueChangedListener { _, _, _ -> showNote() }
+        month.setOnValueChangedListener { _, _, _ -> showNote() }
         fun showDate(isSolar: Boolean) {
             solar = isSolar
             lunarChoice.isSelected = !isSolar
@@ -79,6 +106,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             day.maxValue = if (isSolar) 31 else 30
             day.value = if (isSolar) selected.get(Calendar.DAY_OF_MONTH) else lunar.day
             month.value = if (isSolar) selected.get(Calendar.MONTH) + 1 else lunar.month
+            showNote()
         }
         lunarChoice.setOnClickListener { showDate(false) }
         solarChoice.setOnClickListener { showDate(true) }
@@ -94,26 +122,54 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             if (editing.name != LunarEvent.DEFAULT_NAME) name.setText(editing.name)
             day.value = editing.day
             month.value = editing.month
+            showNote()
         }
         val pickers = LinearLayout(context).apply {
             gravity = android.view.Gravity.CENTER
             addView(day)
             addView(month)
         }
+        // Goi y bam nhanh: dien san ten, chon lich va kieu lap; van sua lai duoc
+        val presets = listOf(
+            Preset("Giỗ", "Giỗ ", solar = false, yearly = true),
+            Preset("Sinh nhật", "Sinh nhật ", solar = true, yearly = true),
+            Preset("Ngày cưới", "Kỷ niệm ngày cưới", solar = true, yearly = true),
+            Preset("Hẹn", "Hẹn ", solar = true, yearly = false)
+        )
+        val suggestions = LinearLayout(context).apply { setPadding(0, 0, 0, (4 * density).toInt()) }
+        presets.forEachIndexed { index, preset ->
+            val chip = choice(preset.label).apply { textSize = 12f; maxLines = 1 }
+            chip.setOnClickListener {
+                // Chi thay ten khi o ten con trong hoac dang la goi y khac, khong xoa chu da go
+                val typed = name.text.toString()
+                if (typed.isBlank() || presets.any { it.name == typed }) name.setText(preset.name)
+                name.setSelection(name.text.length)
+                name.requestFocus()
+                if (solar != preset.solar) showDate(preset.solar)
+                yearly.isChecked = preset.yearly
+            }
+            suggestions.addView(chip, LinearLayout.LayoutParams(0, (32 * density).toInt(), 1f).apply {
+                if (index > 0) marginStart = (6 * density).toInt()
+            })
+        }
         val padding = (20 * context.resources.displayMetrics.density).toInt()
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(padding, padding / 2, padding, 0)
+            if (editing == null) addView(suggestions)
             addView(name)
             addView(kind)
             addView(pickers)
+            addView(yearly)
+            addView(note)
         }
         AlertDialog.Builder(context)
             .setTitle(if (editing == null) "Thêm ngày cần nhớ" else "Sửa ngày cần nhớ")
-            .setView(content)
+            .setView(ScrollView(context).apply { addView(content) }) // man hinh thap van thay du
             .setPositiveButton("Lưu") { _, _ ->
                 val title = name.text.toString().trim().ifEmpty { LunarEvent.DEFAULT_NAME }
-                val event = LunarEvent(title, day.value, month.value, solar)
+                val once = if (yearly.isChecked) null else onceDate()
+                val event = LunarEvent(title, day.value, month.value, solar, once)
                 if (editing == null) store.add(event) else store.replace(editing, event)
                 eventsChanged()
             }
@@ -121,13 +177,15 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             .show()
     }
 
+    private class Preset(val label: String, val name: String, val solar: Boolean, val yearly: Boolean)
+
     private fun eventsChanged() {
         render()
         CalendarWidget.updateAll(root.context)
     }
 
     private fun countdown(days: Int?) = when (days) {
-        null -> ""
+        null -> "đã qua"
         0 -> "hôm nay"
         1 -> "ngày mai"
         else -> "còn $days ngày"
@@ -278,6 +336,13 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
                         render()
                         Motion.enter(root.findViewById(R.id.dateDetail), fromY = 8f)
                     }
+                    // Giu vao mot ngay de tao nhac luon cho ngay do
+                    cell.setOnLongClickListener {
+                        selected = date
+                        render()
+                        addEvent()
+                        true
+                    }
                     Motion.press(cell)
                 }
                 row.addView(cell)
@@ -315,6 +380,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             lines += "Thời tiết: ${WeatherCodes.text(it.code)}, ${it.min}° / ${it.max}°, mưa ${it.rain}%"
         }
         root.findViewById<TextView>(R.id.dateDetail).text = lines.joinToString("\n")
+        root.findViewById<TextView>(R.id.addForDay).text = "+ Tạo nhắc cho ngày $day/$month"
     }
 
     private companion object {

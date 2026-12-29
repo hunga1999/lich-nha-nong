@@ -1,0 +1,56 @@
+# Thời Tiết
+
+Ứng dụng Android xem thời tiết kèm lịch âm dương, viết bằng Kotlin. Tác giả: Nguyễn Đức Hưng.
+
+## Tính năng
+
+**Thời tiết**
+- Thời tiết theo vị trí hiện tại hoặc địa điểm đã lưu
+- Nhiệt độ, cảm giác, độ ẩm, gió, chất lượng không khí
+- Dự báo 24 giờ (biểu đồ nhiệt độ và khả năng mưa) và 7 ngày
+- Thông báo sắp mưa, bản tin buổi sáng, lời nhắc theo dự báo
+- Tự cập nhật mỗi 15, 30, 45 hoặc 60 phút
+
+**Lịch và nhắc nhở**
+- Lịch tháng dương kèm âm lịch, giờ hoàng đạo, ngày lễ Việt Nam
+- Ngày cần nhớ theo âm lịch hoặc dương lịch, lặp hằng năm hoặc chỉ một lần
+- Gợi ý nhanh khi thêm ngày: Giỗ, Sinh nhật, Ngày cưới, Hẹn
+- Tạo nhắc nhanh: chạm vào ngày rồi bấm "Tạo nhắc", hoặc giữ tay vào ngày
+- Nhắc mùng 1, rằm và nhắc trước ngày cần nhớ
+
+**Giao diện**
+- Widget thời tiết và widget lịch
+- Ba kiểu: bình thường, kính trong, kính mờ
+- Hình nền theo thời tiết, hình vẽ sẵn hoặc ảnh của bạn
+- Tự đổi nền dịp Tết, Giỗ Tổ Hùng Vương, 30/4 – 1/5, 2/9 và Trung thu (tắt được)
+
+## Yêu cầu
+
+- Android 8.0 (API 26) trở lên
+- Để build: JDK 17 trở lên, Android SDK 35
+
+## Build
+
+Mở dự án bằng Android Studio, hoặc chạy:
+
+```bash
+./gradlew testDebugUnitTest   # chạy test
+./gradlew assembleRelease     # build APK
+```
+
+APK nằm ở `app/build/outputs/apk/release/`. Bản release chưa cấu hình khoá ký, cần ký bằng `apksigner` trước khi cài.
+
+Nếu đường dẫn dự án có dấu tiếng Việt và build hoặc test bị lỗi, hãy chép dự án sang đường dẫn không dấu rồi chạy lại.
+
+## Quyền
+
+| Quyền | Dùng để |
+|---|---|
+| Internet | Tải dữ liệu thời tiết |
+| Vị trí | Lấy thời tiết nơi bạn đang ở |
+| Vị trí khi chạy nền | Cập nhật widget và thông báo khi đã đóng app |
+| Thông báo | Báo mưa, bản tin, nhắc ngày |
+
+## Dữ liệu
+
+Dữ liệu thời tiết từ [open-meteo.com](https://open-meteo.com). Âm lịch tính theo thuật toán của Hồ Ngọc Đức (múi giờ +7).

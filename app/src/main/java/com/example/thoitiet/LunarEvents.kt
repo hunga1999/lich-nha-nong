@@ -5,10 +5,17 @@ import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.Locale
 
-/** Ngay can nho, lap lai hang nam. Mac dinh theo am lich (gio, ram...), [solar] la duong lich. */
-data class LunarEvent(val name: String, val day: Int, val month: Int, val solar: Boolean = false) {
-    val dateLabel: String get() = "$day/$month " + if (solar) "dương lịch" else "âm lịch"
+/**
+ * Ngay can nho. Mac dinh theo am lich (gio, ram...), [solar] la duong lich.
+ * [once] null la lap lai hang nam, co gia tri (yyyy-MM-dd, duong lich) thi chi nhac dung ngay do.
+ */
+data class LunarEvent(val name: String, val day: Int, val month: Int, val solar: Boolean = false, val once: String? = null) {
+    val dateLabel: String get() {
+        val base = "$day/$month " + if (solar) "dương lịch" else "âm lịch"
+        return if (once == null) base else "$base, một lần ${LunarRules.shortDate(once)}"
+    }
 
     /** Ten de hien thi: ngay khong dat ten thi kem ngay thang cho de phan biet. */
     val title: String get() = if (name == DEFAULT_NAME) "$name ($dateLabel)" else name
@@ -31,6 +38,7 @@ object LunarRules {
 
     /** Ngay duong [date] co roi vao ngay can nho [event] khong. */
     fun matches(date: Calendar, event: LunarEvent): Boolean {
+        if (event.once != null) return key(date) == event.once
         if (!event.solar) return matches(date, event.day, event.month)
         if (date.get(Calendar.MONTH) + 1 != event.month) return false
         val today = date.get(Calendar.DAY_OF_MONTH)
@@ -44,11 +52,35 @@ object LunarRules {
 
     fun daysUntil(event: LunarEvent, from: Calendar = Calendar.getInstance()): Int? {
         val date = (from.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY, 12) }
+        if (event.once != null) {
+            // Ngay mot lan co the xa hon mot nam, tinh thang; da qua thi khong con lan nao
+            val (year, month, day) = event.once.split('-').map { it.toInt() }
+            val target = (date.clone() as Calendar).apply { set(year, month - 1, day) }
+            val days = Math.round((target.timeInMillis - date.timeInMillis) / 86_400_000.0).toInt()
+            return days.takeIf { it >= 0 }
+        }
         for (offset in 0..400) {
             if (matches(date, event)) return offset
             date.add(Calendar.DAY_OF_YEAR, 1)
         }
         return null
+    }
+
+    private fun key(date: Calendar) = "%04d-%02d-%02d".format(
+        Locale.US, date.get(Calendar.YEAR), date.get(Calendar.MONTH) + 1, date.get(Calendar.DAY_OF_MONTH)
+    )
+
+    fun shortDate(key: String): String = key.split('-').reversed().joinToString("/") { it.toInt().toString() }
+
+    /**
+     * Ngay se nhac khi khong lap lai: chinh ngay [picked] dang chon tren lich neu no khop va chua qua,
+     * khong thi lan ke tiep tinh tu [today].
+     */
+    fun onceDate(event: LunarEvent, picked: Calendar, today: Calendar = Calendar.getInstance()): String? {
+        val yearly = event.copy(once = null)
+        if (key(picked) >= key(today) && matches(picked, yearly)) return key(picked)
+        val days = daysUntil(yearly, today) ?: return null
+        return key((today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, days) })
     }
 
     /** Ngay can nho cua hom nay va trong [daysBefore] ngay toi, kem so ngay con lai, gan nhat truoc. */
@@ -108,7 +140,8 @@ class LunarEventStore(context: Context) {
         val array = JSONArray(prefs.getString("list", "[]"))
         return (0 until array.length()).map {
             val item = array.getJSONObject(it)
-            LunarEvent(item.getString("name"), item.getInt("day"), item.getInt("month"), item.optBoolean("solar"))
+            LunarEvent(item.getString("name"), item.getInt("day"), item.getInt("month"), item.optBoolean("solar"),
+                item.optString("once").ifEmpty { null })
         }
     }
 
@@ -127,7 +160,7 @@ class LunarEventStore(context: Context) {
     private fun save(events: List<LunarEvent>) {
         val array = JSONArray()
         events.forEach {
-            array.put(JSONObject().put("name", it.name).put("day", it.day).put("month", it.month).put("solar", it.solar))
+            array.put(JSONObject().put("name", it.name).put("day", it.day).put("month", it.month).put("solar", it.solar).putOpt("once", it.once))
         }
         prefs.edit { putString("list", array.toString()) }
     }

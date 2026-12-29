@@ -95,7 +95,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun useWallpaper(key: String) {
+        // Tu chon hinh trong dip le thi lua chon cua nguoi dung duoc uu tien
+        if (Wallpaper.effective(this) != Wallpaper.selected(this)) {
+            findViewById<Switch>(R.id.swHoliday).isChecked = false
+            Toast.makeText(this, "Đã tắt tự đổi nền theo ngày lễ", Toast.LENGTH_SHORT).show()
+        }
         Wallpaper.select(this, key)
+        applyWallpaper()
+    }
+
+    /** Ve lai giao dien theo hinh nen dang hien. */
+    private fun applyWallpaper() {
         applyStyle()
         render()
         highlightTabs()
@@ -103,11 +113,14 @@ class MainActivity : ComponentActivity() {
         showWallpapers()
     }
 
+    private var shownWallpaper: String? = null
+
     /** Hang anh thu nho de chon hinh nen. */
     private fun showWallpapers() {
         val row = findViewById<LinearLayout>(R.id.wallpapers)
         row.removeAllViews()
-        val selected = Wallpaper.selected(this)
+        val selected = Wallpaper.effective(this)
+        shownWallpaper = selected
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         fun add(key: String, label: String, fill: (ImageView) -> Unit, click: () -> Unit) {
@@ -161,7 +174,7 @@ class MainActivity : ComponentActivity() {
             }
         }) {
             // Cham lan dau thi dung anh da co, dang dung roi thi chon anh khac
-            if (photo.exists() && Wallpaper.selected(this) != Wallpaper.PHOTO) useWallpaper(Wallpaper.PHOTO)
+            if (photo.exists() && Wallpaper.effective(this) != Wallpaper.PHOTO) useWallpaper(Wallpaper.PHOTO)
             else photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
     }
@@ -237,6 +250,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // App mo qua dem co the vua buoc vao hoac ra khoi dip le
+        if (shownWallpaper != Wallpaper.effective(this)) applyWallpaper()
         updatePermissionButton()
         // Ve sau khung hinh dau cho mo app nhanh, ma van san sang truoc khi bam sang tab lich
         prepareCalendar()
@@ -325,6 +340,13 @@ class MainActivity : ComponentActivity() {
             switch.setOnCheckedChangeListener { _, checked ->
                 save(checked)
                 if (checked) askNotifications()
+            }
+        }
+        findViewById<Switch>(R.id.swHoliday).apply {
+            isChecked = Wallpaper.followsHolidays(context)
+            setOnCheckedChangeListener { _, checked ->
+                Wallpaper.followHolidays(context, checked)
+                applyWallpaper()
             }
         }
         bind(R.id.swRain, repository.rainAlert) { repository.rainAlert = it }

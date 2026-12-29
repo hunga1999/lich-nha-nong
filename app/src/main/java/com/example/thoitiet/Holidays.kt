@@ -60,5 +60,19 @@ object Holidays {
         return found.sortedByDescending { it.dayOff }
     }
 
+    /** Hinh nen theo dip le cua ngay [date] (gom vai ngay truoc va sau), null la ngay thuong. */
+    fun wallpaper(date: Calendar): String? {
+        val solarKey = (date.get(Calendar.MONTH) + 1) * 100 + date.get(Calendar.DAY_OF_MONTH)
+        if (solarKey in 429..501 || solarKey in 901..903) return "national"
+        val today = LunarCalendar.of(date)
+        if (today.leap) return null
+        return when (today.month * 100 + today.day) {
+            in 1223..1230, in 101..105 -> "tet" // tu Ong Cong Ong Tao den mung 5
+            in 308..310 -> "hungking"
+            in 813..815 -> "midautumn"
+            else -> null
+        }
+    }
+
     fun names(date: Calendar): String? = of(date).joinToString(", ") { it.name }.ifEmpty { null }
 }

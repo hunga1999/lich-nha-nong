@@ -43,6 +43,36 @@ class FeatureTest {
     }
 
     @Test
+    fun oneTimeEventRemindsOnlyOnce() {
+        val event = LunarEvent("Khám răng", 15, 3, solar = true, once = "2027-03-15")
+        assertTrue(LunarRules.matches(date(2027, 3, 15), event))
+        assertTrue(!LunarRules.matches(date(2028, 3, 15), event))
+        assertEquals(2, LunarRules.daysUntil(event, date(2027, 3, 13)))
+        assertNull(LunarRules.daysUntil(event, date(2027, 3, 16)))
+        // Xa hon 400 ngay van dem duoc
+        assertEquals(731, LunarRules.daysUntil(event.copy(once = "2029-03-15"), date(2027, 3, 15)))
+    }
+
+    @Test
+    fun oneTimeDateKeepsPickedYearOrTakesNext() {
+        val event = LunarEvent("x", 15, 3, solar = true)
+        val today = date(2027, 1, 10)
+        assertEquals("2029-03-15", LunarRules.onceDate(event, date(2029, 3, 15), today))
+        assertEquals("2027-03-15", LunarRules.onceDate(event, date(2026, 3, 15), today))
+        assertEquals("2027-02-06", LunarRules.onceDate(LunarEvent("x", 1, 1), today, today))
+    }
+
+    @Test
+    fun wallpaperFollowsHolidays() {
+        assertEquals("tet", Holidays.wallpaper(date(2027, 2, 5)))
+        assertEquals("tet", Holidays.wallpaper(date(2027, 2, 6)))
+        assertEquals("national", Holidays.wallpaper(date(2027, 4, 30)))
+        assertEquals("national", Holidays.wallpaper(date(2027, 9, 2)))
+        assertEquals("midautumn", Holidays.wallpaper(date(2027, 9, 15)))
+        assertNull(Holidays.wallpaper(date(2026, 12, 29)))
+    }
+
+    @Test
     fun remindsNDaysBefore() {
         val events = listOf(LunarEvent("Giỗ ông", 1, 1))
         assertTrue(LunarRules.reminders(events, date(2027, 2, 3), 3).any { it.startsWith("Còn 3 ngày nữa: Giỗ ông") })
