@@ -29,12 +29,15 @@ import androidx.core.content.edit
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import java.io.File
+import java.time.LocalDate
 import java.util.Calendar
+import kotlin.random.Random
 
 /** Hinh nen cua app: theo thoi tiet, cac hinh ve san, hoac anh cua nguoi dung. */
 object Wallpaper {
     const val AUTO = "auto"
     const val PHOTO = "photo"
+    const val RANDOM = "random"
     val holidayKeys = setOf(
         "tet", "hungking", "national", "midautumn", "newyear", "valentine", "women", "children", "vulan", "teacher", "christmas"
     )
@@ -95,9 +98,66 @@ object Wallpaper {
 
     fun followHolidays(context: Context, follow: Boolean) = prefs(context).edit { putBoolean("holiday", follow) }
 
+    /** Hinh ngay le dang duoc uu tien, null neu ngay thuong hoac nguoi dung da tat. */
+    fun festive(context: Context): String? =
+        Holidays.wallpaper(Calendar.getInstance())?.takeIf { followsHolidays(context) }
+
+    /** O dang sang trong hang chon hinh nen. */
+    fun chosen(context: Context): String = festive(context) ?: selected(context)
+
     /** Hinh dang hien: dip le thi theo ngay le (neu bat), con lai theo lua chon cua nguoi dung. */
     fun effective(context: Context): String =
-        Holidays.wallpaper(Calendar.getInstance())?.takeIf { followsHolidays(context) } ?: selected(context)
+        chosen(context).let { if (it == RANDOM) randomKey(context) else it }
+
+    /** Kho anh cua che do ngau nhien: hinh nen ve san (tru hinh ngay le) va tranh cua lich bloc. */
+    private val library by lazy {
+        presets.map { it.first }.filter { it !in holidayKeys } + TearPhotos.ALL.indices.map { "$TEAR$it" }
+    }
+
+    private var lastRandom: Pair<Long, String>? = null
+
+    /** Moi ngay mot anh; nguoi dung doi anh thi tien them mot buoc nen khong gap lai anh cu. */
+    private fun randomKey(context: Context): String {
+        val store = prefs(context)
+        val position = LocalDate.now().toEpochDay() + store.getInt("randomStep", 0)
+        lastRandom?.let { if (it.first == position) return it.second }
+        val key = library[RandomOrder.pick(position, library.size, store.getLong("randomSeed", 0))]
+        lastRandom = position to key
+        return key
+    }
+
+    fun isRandom(context: Context) = selected(context) == RANDOM
+
+    /** Bat, tat che do ngau nhien; tat thi tra lai hinh da chon truoc do. */
+    fun setRandom(context: Context, on: Boolean) {
+        if (on == isRandom(context)) return
+        val store = prefs(context)
+        store.edit {
+            if (on) putString("beforeRandom", selected(context))
+            putString("key", if (on) RANDOM else store.getString("beforeRandom", AUTO))
+        }
+        nextRandom(context)
+    }
+
+    /** Boc ngay mot anh khac trong kho va tra ve khoa cua anh do. */
+    fun nextRandom(context: Context): String {
+        val store = prefs(context)
+        store.edit {
+            putInt("randomStep", store.getInt("randomStep", 0) + 1)
+            if (!store.contains("randomSeed")) putLong("randomSeed", System.nanoTime())
+        }
+        lastRandom = null
+        return randomKey(context)
+    }
+
+    val librarySize: Int get() = library.size
+
+    /** Khoa hinh nen cua tranh thu [index] trong [TearPhotos.ALL]. */
+    fun tearKey(index: Int) = "$TEAR$index"
+
+    private fun pictureId(key: String): Int? =
+        if (key.startsWith(TEAR)) TearPhotos.ALL.getOrNull(key.removePrefix(TEAR).toInt())
+        else presets.firstOrNull { it.first == key }?.third
 
     fun photoFile(context: Context) = File(context.filesDir, "wallpaper.jpg")
 
@@ -118,12 +178,27 @@ object Wallpaper {
         val source = if (key == PHOTO) {
             BitmapFactory.decodeFile(photoFile(context).path, options)
         } else {
-            val id = presets.firstOrNull { it.first == key }?.third ?: return null
+            val id = pictureId(key) ?: return null
             BitmapFactory.decodeResource(context.resources, id, options)
         } ?: return null
         // Phu toi nhe de chu trang luon doc duoc; anh nguoi dung co the rat sang nen toi hon
         val sharp = editable(source)
-        Canvas(sharp).drawColor(Color.argb(if (key == PHOTO) 90 else 55, 0, 0, 0))
+        Canvas(sharp).apply {
+            val dim = when {
+                key == PHOTO -> 90
+                key.startsWith(TEAR) -> PicturePalettes.dim(pictureId(key) ?: 0) // tranh ban ngay sang hon hinh nen
+                else -> 55
+            }
+            drawColor(Color.argb(dim, 0, 0, 0))
+            // Phan dau man hinh co chu nam ngoai the (dia diem, ngay thang) nen toi them, nhat dan xuong duoi
+            val shade = Paint()
+            shade.shader = LinearGradient(
+                0f, 0f, 0f, sharp.height * 0.45f,
+                intArrayOf(Color.argb(125, 0, 0, 0), Color.argb(105, 0, 0, 0), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP
+            )
+            drawRect(0f, 0f, sharp.width.toFloat(), sharp.height * 0.45f, shade)
+        }
         return Picture(sharp, blur(sharp)).also { cached = key to it }
     }
 
@@ -251,8 +326,8 @@ object Wallpaper {
         val colors = colors(context)?.bands ?: return null
         // Kieu kinh nhin xuyen xuong app (da lam nhoe nen chu phia sau khong roi); con lai thi dac
         val alpha = when (WeatherRepository(context).style.takeIf { Build.VERSION.SDK_INT >= 31 }) {
-            UiStyle.CLEAR -> 140
-            UiStyle.FROST -> 190
+            UiStyle.CLEAR -> 195
+            UiStyle.FROST -> 215
             else -> 255
         }
         return PanelDrawable(colors, 28 * context.resources.displayMetrics.density, alpha)
@@ -290,11 +365,14 @@ object Wallpaper {
      * thi vang; nen khac thi sac doi dien, pha nhat. Anh gan nhu xam hoac nen theo thoi tiet thi chu trang.
      */
     fun autoColor(context: Context): Int =
-        Palette.holidays[effective(context)]?.text ?: colors(context)?.text ?: Color.WHITE
+        paletteOf(effective(context))?.text ?: colors(context)?.text ?: Color.WHITE
 
-    /** Bo mau cua ngay le dang hien; null neu khong phai nen le hoac nguoi dung tu chon mau chu. */
+    private fun paletteOf(key: String): Palette? =
+        Palette.holidays[key] ?: pictureId(key)?.let { PicturePalettes.of(it) }
+
+    /** Bo mau di kem hinh dang hien; null neu la nen thoi tiet, anh cua nguoi dung hoac nguoi dung tu chon mau chu. */
     private fun palette(context: Context): Palette? =
-        if (WeatherRepository(context).textColor != 0) null else Palette.holidays[effective(context)]
+        if (WeatherRepository(context).textColor != 0) null else paletteOf(effective(context))
 
     fun holidayColor(context: Context): Int = palette(context)?.holiday ?: CalendarTab.HOLIDAY
 
@@ -396,6 +474,23 @@ object Wallpaper {
     }
 
     private const val MAX = 1600
+
+    // Tien to khoa cua tranh lich bloc, theo sau la vi tri trong TearPhotos.ALL
+    private const val TEAR = "lich:"
+}
+
+/** Thu tu ngau nhien nhung di het ca kho roi moi lap lai. */
+internal object RandomOrder {
+    fun pick(position: Long, size: Int, seed: Long): Int {
+        val round = Math.floorDiv(position, size.toLong())
+        val order = order(round, size, seed)
+        // Anh dau vong moi trung anh cuoi vong truoc thi doi cho cho anh ke tiep
+        if (size > 2 && order[0] == order(round - 1, size, seed).last()) order[0] = order[1].also { order[1] = order[0] }
+        return order[Math.floorMod(position, size.toLong()).toInt()]
+    }
+
+    private fun order(round: Long, size: Int, seed: Long) =
+        (0 until size).shuffled(Random(seed * 31 + round)).toMutableList()
 }
 
 /** Khung bo goc to chuyen mau theo tong hinh nen, co vien sang kieu kinh; dung cho hop thoai va widget. */

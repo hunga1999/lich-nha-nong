@@ -10,9 +10,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -241,7 +238,7 @@ class TearWidget : AppWidgetProvider() {
             val zoom = repository.widgetZoom
             val scale = zoom * maxOf(1f, context.applicationContext.resources.configuration.fontScale)
             fun size(view: Int, sp: Float) = views.setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_SP, sp * zoom)
-            val big = if (height < 330) 48f else if (height < 520) 72f else 96f
+            val big = if (height < 330) 48f else if (height < 460) 72f else 96f
             size(R.id.tearDay, big)
             size(R.id.tearDayHalo, big)
             // Ba o o giua hep lai theo widget thi chu nho theo, de khoi bi cat thanh "..."
@@ -249,18 +246,22 @@ class TearWidget : AppWidgetProvider() {
             size(R.id.tearLunarDay, 36f * fit)
             size(R.id.tearWeekday, 16f)
             size(R.id.tearWeekdayEn, 14f)
-            size(R.id.tearHoliday, 13f)
+            size(R.id.tearHoliday, 14f)
             size(R.id.tearReminder, 12f)
             listOf(R.id.tearMonth, R.id.tearTemp).forEach { size(it, 17f) }
             listOf(R.id.tearMonthEn, R.id.tearYear, R.id.tearSkyNow, R.id.tearPlace)
-                .forEach { size(it, 11f) }
+                .forEach { size(it, 12f) }
+            listOf(R.id.tearGoodTitle, R.id.tearBadTitle).forEach { size(it, 10f * fit) }
+            listOf(R.id.tearGood, R.id.tearBad).forEach { size(it, 12f * fit) }
             listOf(R.id.tearCanChi, R.id.tearHoursTitle, R.id.tearHours).forEach { size(it, 10f * fit) }
             listOf(R.id.tearLunarMonth, R.id.tearOfficer).forEach { size(it, 9f * fit) }
-            listOf(R.id.tearQuote, R.id.tearAdvice, R.id.tearWay, R.id.tearWeather, R.id.tearSky, R.id.tearHistory)
+            listOf(R.id.tearQuote, R.id.tearWay, R.id.tearWeather, R.id.tearSky, R.id.tearHistory)
                 .forEach { size(it, 11f) }
 
             val names = holiday.joinToString(", ") { it.name }
             views.setTextViewText(R.id.tearHoliday, names)
+            // Widget thap thi khong du cho cho nut, van cham vao so ngay de ve duoc
+            views.setViewVisibility(R.id.tearBack, if (offset != 0 && height >= 330) View.VISIBLE else View.GONE)
 
             // Phan luon co: gay lich, hai o goc, so ngay, thu va ba cot chan to. Cac muc con lai them dan theo do cao,
             // muc quan trong truoc; khong du cho thi an han de khoi bi cat ngang
@@ -270,11 +271,11 @@ class TearWidget : AppWidgetProvider() {
                 if (fits) room -= need * scale
                 views.setViewVisibility(view, if (fits) View.VISIBLE else View.GONE)
             }
-            show(R.id.tearHoliday, names.isNotEmpty(), 18f)
+            show(R.id.tearHoliday, names.isNotEmpty(), 20f)
             show(R.id.tearReminder, reminder.isNotEmpty(), 19f * minOf(events.size, 2))
             val quote = Proverbs.of(date)
             show(R.id.tearQuote, true, 16f * (quote.count { it == '\n' } + 1))
-            show(R.id.tearAdvice, true, 32f)
+            show(R.id.tearAdvice, true, 50f)
             show(R.id.tearWeather, true, 18f)
             show(R.id.tearWay, true, 32f)
             val history = History.of(date)
@@ -287,10 +288,9 @@ class TearWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.tearReminder, reminder)
             // Hai gio mot dong cho vua o: "Tý 23-1, Sửu 1-3"
             views.setTextViewText(R.id.tearHours, hours.map { it.removeSuffix("h") }.chunked(2).joinToString("\n") { it.joinToString(", ") })
-            val good = "Nên: ${almanac.good}"
-            views.setTextViewText(R.id.tearAdvice, SpannableString("$good\nTránh: ${almanac.bad}").apply {
-                setSpan(ForegroundColorSpan(0xFFC62828.toInt()), good.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            })
+            fun sentence(text: String) = text.replaceFirstChar { it.uppercase() }
+            views.setTextViewText(R.id.tearGood, sentence(almanac.good))
+            views.setTextViewText(R.id.tearBad, sentence(almanac.bad))
             views.setTextViewText(R.id.tearWay, "Hỷ thần: ${almanac.joyGod} · Tài thần: ${almanac.wealthGod}\nHợp: ${almanac.friends} · Xung: ${almanac.clash}")
             views.setTextViewText(R.id.tearWeather, term)
             views.setTextViewText(R.id.tearQuote, "“$quote”")

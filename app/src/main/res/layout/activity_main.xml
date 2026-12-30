@@ -94,7 +94,7 @@
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="16sp" android:text="Ngày mai ›" android:fontFamily="sans-serif-medium" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#CCFFFFFF" android:textSize="13sp" android:id="@+id/tomorrowInfo" />
             </LinearLayout>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="18sp" android:id="@+id/tomorrowTemp" android:fontFamily="sans-serif-medium" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="18sp" android:layout_marginStart="10dp" android:id="@+id/tomorrowTemp" android:fontFamily="sans-serif-medium" />
         </LinearLayout>
 
         <Button android:id="@+id/permission" style="?android:attr/borderlessButtonStyle" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
@@ -109,7 +109,7 @@
         </HorizontalScrollView>
 
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#E6FFFFFF" android:textSize="15sp" android:text="Nhiệt độ và khả năng mưa" android:fontFamily="sans-serif-medium" android:layout_marginTop="24dp" android:layout_marginBottom="10dp" android:layout_marginStart="4dp" />
-        <com.example.thoitiet.HourChartView android:id="@+id/chart" android:layout_width="match_parent" android:layout_height="190dp"
+        <com.example.thoitiet.HourChartView android:id="@+id/chart" android:layout_width="match_parent" android:layout_height="208dp"
             android:paddingHorizontal="4dp" android:tag="card" android:background="@drawable/card_clear" />
 
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#E6FFFFFF" android:textSize="15sp" android:text="7 ngày tới" android:fontFamily="sans-serif-medium" android:layout_marginTop="24dp" android:layout_marginBottom="10dp" android:layout_marginStart="4dp" />
@@ -224,6 +224,18 @@
         <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:padding="8dp" android:tag="card" android:background="@drawable/card_clear">
             <LinearLayout android:id="@+id/wallpapers" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
         </HorizontalScrollView>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:baselineAligned="false">
+            <TextView android:id="@+id/randomNext" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:minHeight="48dp" android:gravity="center" android:paddingHorizontal="8dp"
+                android:text="Ảnh ngẫu nhiên" android:textColor="#FFFFFF" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:tag="card" android:background="@drawable/card_clear" />
+            <TextView android:id="@+id/openGallery" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="8dp" android:minHeight="48dp" android:gravity="center" android:paddingHorizontal="8dp"
+                android:textColor="#FFFFFF" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:tag="card" android:background="@drawable/card_clear" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical"
+            android:paddingHorizontal="16dp" android:paddingVertical="6dp" android:tag="card" android:background="@drawable/card_clear">
+            <Switch android:id="@+id/swRandom" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp"
+                android:text="Tự đổi ảnh mỗi ngày" android:textColor="#FFFFFF" android:textSize="15sp" />
+            <TextView android:id="@+id/wallpaperHint" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:textColor="#CCFFFFFF" android:textSize="13sp" />
+        </LinearLayout>
         <Switch android:id="@+id/swHoliday" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:layout_marginTop="8dp" android:paddingHorizontal="16dp"
             android:text="Tự đổi nền theo ngày lễ" android:textColor="#FFFFFF" android:textSize="15sp" android:tag="card" android:background="@drawable/card_clear" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="17sp" android:text="Màu chữ" android:fontFamily="sans-serif-medium" android:layout_marginTop="24dp" android:layout_marginBottom="10dp" android:layout_marginStart="4dp" />

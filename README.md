@@ -35,7 +35,7 @@ App có ba tab ở cuối màn hình.
 - **Thông báo:** báo sắp mưa, bản tin buổi sáng, nhắc mùng 1, rằm và ngày cần nhớ
 - **Giao diện:** bình thường, kính trong, kính mờ
 - **Cỡ chữ:** nhỏ, vừa, lớn, chỉnh riêng cho app và widget
-- **Hình nền:** theo thời tiết, hình vẽ sẵn hoặc ảnh của bạn
+- **Hình nền:** theo thời tiết, hình vẽ sẵn, kho 174 tranh Việt Nam, ngẫu nhiên mỗi ngày hoặc ảnh của bạn; màu chữ đổi theo ảnh
 - **Màu chữ:** chạm vào ô màu có sẵn, hoặc pha bằng vòng tròn màu, ARGB, mã `#AARRGGBB`
 - **Hiệu ứng chữ:** bóng, phát sáng, chuyển sắc
 - **Màu lịch:** ngày thường, cuối tuần, vòng hôm nay, nền ngày lễ và ngày cần nhớ

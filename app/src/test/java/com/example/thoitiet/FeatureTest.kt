@@ -10,6 +10,23 @@ class FeatureTest {
     private fun date(year: Int, month: Int, day: Int) = GregorianCalendar(year, month - 1, day, 12, 0)
 
     @Test
+    fun randomWallpaperShowsEveryPictureBeforeRepeating() {
+        val size = 194
+        for (seed in listOf(0L, 7L, -99L)) {
+            val shown = (0L until size * 5).map { RandomOrder.pick(it, size, seed) }
+            shown.chunked(size).forEach { assertEquals(size, it.toSet().size) }
+            assertTrue(shown.zipWithNext().all { (a, b) -> a != b })
+        }
+    }
+
+    @Test
+    fun everyLibraryPictureHasItsOwnColours() {
+        assertEquals(TearPhotos.ALL.size, PictureGallery.NAMES.toSet().size)
+        TearPhotos.ALL.forEach { assertTrue(PicturePalettes.of(it) != null && PicturePalettes.dim(it) in 55..140) }
+        Wallpaper.presets.filter { it.first !in Palette.holidays }.forEach { assertTrue(it.first, PicturePalettes.of(it.third) != null) }
+    }
+
+    @Test
     fun countsDownToTet() {
         assertEquals(40, LunarRules.daysUntil(1, 1, date(2026, 12, 28)))
         assertEquals(0, LunarRules.daysUntil(1, 1, date(2027, 2, 6)))

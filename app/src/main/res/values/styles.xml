@@ -3,6 +3,7 @@
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@drawable/bg_day</item>
         <item name="android:colorAccent">#FFD54F</item>
+        <item name="android:switchStyle">@style/AppSwitch</item>
         <item name="android:alertDialogTheme">@style/AppDialog</item>
         <item name="android:timePickerDialogTheme">@style/AppDialog</item>
     </style>
@@ -34,5 +35,13 @@
     <style name="AppDialogButton" parent="android:Widget.Material.Button.Borderless.Colored">
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">15sp</item>
+    </style>
+
+    <style name="AppSwitch" parent="android:Widget.Material.CompoundButton.Switch">
+        <item name="android:track">@drawable/switch_track_clear</item>
+        <item name="android:thumb">@drawable/switch_thumb</item>
+        <item name="android:switchMinWidth">42dp</item>
+        <item name="android:switchPadding">12dp</item>
+        <item name="android:background">@null</item>
     </style>
 </resources>

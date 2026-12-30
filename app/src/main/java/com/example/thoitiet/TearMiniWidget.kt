@@ -89,7 +89,7 @@ open class TearMiniWidget : AppWidgetProvider() {
                 }
                 else -> {
                     views.setTextViewText(R.id.miniLunar, "${lunar.day}")
-                    views.setTextViewText(R.id.miniLunarMonth, "Tháng $lunarMonth$leap âm")
+                    views.setTextViewText(R.id.miniLunarMonth, if (lunar.leap) "Th.$lunarMonth nhuận" else "Tháng $lunarMonth")
                     views.setTextViewText(R.id.miniYear, lunar.yearName)
                     // Cung mau voi lich bloc lon
                     val color = when {

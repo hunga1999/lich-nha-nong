@@ -30,6 +30,8 @@ class HourChartView(context: Context, attrs: AttributeSet?) : View(context, attr
         textSize = 11 * resources.displayMetrics.scaledDensity
     }
 
+    private val rainText = Paint(text).apply { color = 0xFF9BE0FF.toInt() }
+
     /** Mau chu cua bieu do, theo mau chu nguoi dung chon. */
     var ink: Int
         get() = text.color
@@ -42,7 +44,7 @@ class HourChartView(context: Context, attrs: AttributeSet?) : View(context, attr
     fun show(values: List<Hour>) {
         hours = values
         contentDescription = if (values.isEmpty()) null else
-            "Nhiệt độ 24 giờ tới từ ${values.minOf { it.temp }} đến ${values.maxOf { it.temp }} độ"
+            "Nhiệt độ 24 giờ tới từ ${values.minOf { it.temp }} đến ${values.maxOf { it.temp }} độ, khả năng mưa cao nhất ${values.maxOf { it.rain }}%"
         invalidate()
     }
 
@@ -53,7 +55,7 @@ class HourChartView(context: Context, attrs: AttributeSet?) : View(context, attr
         val low = hours.minOf { it.temp }
         val range = (hours.maxOf { it.temp } - low).coerceAtLeast(1)
         val top = 36 * density
-        val bottom = height - 32 * density
+        val bottom = height - 50 * density
         val tempBottom = bottom - 28 * density
         fun x(index: Int) = inset + step * (index + 0.5f)
         fun y(temp: Int) = tempBottom - (temp - low) / range.toFloat() * (tempBottom - top)
@@ -93,7 +95,8 @@ class HourChartView(context: Context, attrs: AttributeSet?) : View(context, attr
             val peak = maxOf(hour.temp.toFloat(), (hour.temp + (hours.getOrNull(it + 1)?.temp ?: hour.temp)) / 2f, (hour.temp + (hours.getOrNull(it - 1)?.temp ?: hour.temp)) / 2f)
             val label = tempBottom - (peak - low) / range * (tempBottom - top)
             canvas.drawText("${hour.temp}°", x(it), label - 9 * density, text)
-            canvas.drawText(hour.time.take(2) + "h", x(it), height - 14 * density, text)
+            canvas.drawText(hour.time.take(2) + "h", x(it), height - 32 * density, text)
+            canvas.drawText("${hour.rain}%", x(it), height - 14 * density, rainText)
         }
     }
 }

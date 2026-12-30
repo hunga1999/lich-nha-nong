@@ -3,18 +3,22 @@ package com.example.thoitiet
 import android.view.ViewGroup
 import android.app.AlertDialog
 import android.content.res.ColorStateList
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.Spannable
 import android.graphics.Color
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.text.InputType
+import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.text.SpannableStringBuilder
+import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.NumberPicker
@@ -149,9 +153,15 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             Preset("Ngày cưới", "Kỷ niệm ngày cưới", solar = true, yearly = true),
             Preset("Hẹn", "Hẹn ", solar = true, yearly = false)
         )
-        val suggestions = LinearLayout(context).apply { setPadding(0, 0, 0, (4 * density).toInt()) }
+        val suggestions = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, (4 * density).toInt())
+        }
+        // Chu thuong thi bon nut mot hang de ban phim khong che nut Luu; chu lon thi hai nut mot hang
+        val columns = if (context.resources.configuration.fontScale > 1.1f) 2 else 4
+        val rows = List(presets.size / columns) { LinearLayout(context).also(suggestions::addView) }
         presets.forEachIndexed { index, preset ->
-            val chip = choice(preset.label).apply { textSize = 12f; maxLines = 1 }
+            val chip = choice(preset.label).apply { textSize = if (columns == 4) 13f else 15f; maxLines = 1 }
             chip.setOnClickListener {
                 // Chi thay ten khi o ten con trong hoac dang la goi y khac, khong xoa chu da go
                 val typed = name.text.toString()
@@ -160,9 +170,14 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
                 name.requestFocus()
                 if (solar != preset.solar) showDate(preset.solar)
                 yearly.isChecked = preset.yearly
+                // Ten con do dang ("Giỗ ") thi mo san ban phim de go tiep
+                if (name.text.endsWith(" ")) name.post {
+                    context.getSystemService(InputMethodManager::class.java).showSoftInput(name, 0)
+                }
             }
-            suggestions.addView(chip, LinearLayout.LayoutParams(0, (32 * density).toInt(), 1f).apply {
-                if (index > 0) marginStart = (6 * density).toInt()
+            rows[index / columns].addView(chip, LinearLayout.LayoutParams(0, (44 * density).toInt(), 1f).apply {
+                if (index % columns > 0) marginStart = (6 * density).toInt()
+                if (index >= columns) topMargin = (8 * density).toInt()
             })
         }
         val padding = (20 * context.resources.displayMetrics.density).toInt()
@@ -185,6 +200,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
                 val event = LunarEvent(title, day.value, month.value, solar, once)
                 if (editing == null) store.add(event) else store.replace(editing, event)
                 eventsChanged()
+                Toast.makeText(context, "Đã lưu “$title” · ${countdown(LunarRules.daysUntil(event))}", Toast.LENGTH_LONG).show()
             }
             .setNegativeButton("Hủy", null)
             .show()
@@ -223,10 +239,29 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
         if (events.isEmpty()) {
             builder.setMessage("Chưa có ngày nào. Bấm “+ Thêm” để tạo.")
         } else {
-            val lines = events.map { (event, days) -> "${event.name}\n${event.dateLabel} · ${countdown(days)}" }
-            builder.setItems(lines.toTypedArray()) { _, index -> eventActions(events[index].first) }
+            val adapter = object : ArrayAdapter<Pair<LunarEvent, Int?>>(context, R.layout.item_event, events) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val view = convertView ?: LayoutInflater.from(context).inflate(R.layout.item_event, parent, false)
+                    val (event, days) = events[position]
+                    view.findViewById<TextView>(R.id.eventName).text = event.name
+                    view.findViewById<TextView>(R.id.eventDate).text = event.dateLabel + solarDate(event, days)
+                    view.findViewById<TextView>(R.id.eventLeft).text = countdown(days).replaceFirstChar { it.uppercase() }
+                    return view
+                }
+            }
+            builder.setAdapter(adapter) { _, index -> eventActions(events[index].first) }
         }
-        builder.show().themed()
+        builder.show().themed().listView?.apply {
+            divider = null // moi ngay da la mot o rieng
+            selector = ColorDrawable(Color.TRANSPARENT)
+        }
+    }
+
+    /** Ngay am lap hang nam thi ghi kem ngay duong sap toi, khoi phai tu do lich. */
+    private fun solarDate(event: LunarEvent, days: Int?): String {
+        if (event.solar || event.once != null || days == null) return ""
+        val date = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, days) }
+        return "\nNhằm ${date.get(Calendar.DAY_OF_MONTH)}/${date.get(Calendar.MONTH) + 1} dương lịch"
     }
 
     private fun eventActions(event: LunarEvent) {

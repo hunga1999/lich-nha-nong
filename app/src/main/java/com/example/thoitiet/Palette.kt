@@ -7,7 +7,7 @@ package com.example.thoitiet
  */
 class Palette(val text: Int, val weekend: Int, val today: Int, val holiday: Int, val festival: Int) {
     companion object {
-        private fun of(text: Long, weekend: Long, today: Long, holiday: Long, festival: Long) = Palette(
+        internal fun of(text: Long, weekend: Long, today: Long, holiday: Long, festival: Long) = Palette(
             argb(text), argb(weekend), argb(today), argb(holiday), argb(festival)
         )
 

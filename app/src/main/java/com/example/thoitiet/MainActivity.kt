@@ -9,6 +9,7 @@ import androidx.core.graphics.ColorUtils
 import android.view.Gravity
 import android.graphics.Shader
 import android.graphics.LinearGradient
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.Context
 import android.graphics.Bitmap
@@ -126,7 +127,7 @@ class MainActivity : ComponentActivity() {
 
     private fun useWallpaper(key: String) {
         // Tu chon hinh trong dip le thi lua chon cua nguoi dung duoc uu tien
-        if (Wallpaper.effective(this) != Wallpaper.selected(this)) {
+        if (Wallpaper.chosen(this) != Wallpaper.selected(this)) {
             findViewById<Switch>(R.id.swHoliday).isChecked = false
             Toast.makeText(this, "Đã tắt tự đổi nền theo ngày lễ", Toast.LENGTH_SHORT).show()
         }
@@ -147,11 +148,14 @@ class MainActivity : ComponentActivity() {
         highlightTabs()
         highlightInterval()
         shownWallpaper = Wallpaper.effective(this)
+        showRandom()
         // Chua mo tab cai dat thi chua can dung anh thu nho
         if (findViewById<ViewGroup>(R.id.wallpapers).childCount > 0 || currentTab() == SETTINGS) showWallpapers()
     }
 
     private var shownWallpaper: String? = null
+
+    private val gallery by lazy { PictureGallery(this, lifecycleScope) }
 
     private val thumbnails = HashMap<Int, Bitmap>()
 
@@ -172,11 +176,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Nut boc mot anh ngau nhien va cong tac tu doi anh moi ngay. */
+    private fun showRandom() {
+        val on = Wallpaper.isRandom(this)
+        val festive = Wallpaper.festive(this) != null
+        findViewById<Switch>(R.id.swRandom).apply {
+            setOnCheckedChangeListener(null)
+            isChecked = on
+            setOnCheckedChangeListener { _, checked ->
+                Wallpaper.setRandom(context, checked)
+                applyWallpaper()
+            }
+        }
+        findViewById<View>(R.id.randomNext).visibility = if (on && festive) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.wallpaperHint).text = when {
+            on && festive -> "Đang dịp lễ nên dùng hình ngày lễ, hết lễ sẽ lại đổi ảnh ngẫu nhiên"
+            else -> "Mỗi ngày một ảnh mới trong kho ${Wallpaper.librarySize} ảnh, màu chữ đổi theo ảnh"
+        }
+    }
+
     /** Hang anh thu nho de chon hinh nen. */
     private fun showWallpapers() {
         val row = findViewById<LinearLayout>(R.id.wallpapers)
         row.removeAllViews()
-        val selected = Wallpaper.effective(this)
+        val selected = Wallpaper.chosen(this)
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         fun add(key: String, label: String, fill: (ImageView) -> Unit, click: () -> Unit) {
@@ -196,7 +219,7 @@ class MainActivity : ComponentActivity() {
                 textSize = 13f
                 gravity = android.view.Gravity.CENTER
                 setTextColor(Color.WHITE)
-                maxLines = 1
+                maxLines = 2
                 setPadding(0, dp(4), 0, 0)
             }
             val item = LinearLayout(this).apply {
@@ -495,6 +518,16 @@ class MainActivity : ComponentActivity() {
                 save(checked)
                 if (checked) askNotifications()
             }
+        }
+        showRandom()
+        findViewById<TextView>(R.id.openGallery).apply {
+            text = "Kho ${TearPhotos.ALL.size} ảnh"
+            setOnClickListener { gallery.show(Wallpaper.effective(context)) { key -> useWallpaper(key) } }
+        }
+        findViewById<View>(R.id.randomNext).setOnClickListener {
+            val key = Wallpaper.nextRandom(this)
+            // Dang tu doi moi ngay thi van tu doi tiep; khong thi giu mai anh vua boc
+            if (Wallpaper.isRandom(this)) applyWallpaper() else useWallpaper(key)
         }
         findViewById<Switch>(R.id.swHoliday).apply {
             isChecked = Wallpaper.followsHolidays(context)
@@ -953,10 +986,34 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Mau va hieu ung cua cac chu nam thang tren hinh nen (chu trong the kinh giu mau trang). */
+    /** Cong tac theo dung kieu giao dien dang chon va an mau voi chu cua hinh nen. */
+    private fun tintSwitches(color: Int) {
+        val style = repository.style
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        val knob = when {
+            style == UiStyle.CLEAR -> ColorUtils.blendARGB(color, Color.WHITE, 0.6f) // long kinh trong nen nut phai sang
+            ColorUtils.calculateLuminance(color) > 0.35 -> 0xFF1D2030.toInt()
+            else -> Color.WHITE
+        }
+        val track = ColorStateList(states, intArrayOf(color, Color.WHITE))
+        val thumb = ColorStateList(states, intArrayOf(knob, 0xFFD5D8E0.toInt()))
+        listOf(R.id.swRain, R.id.swMorning, R.id.swLunar, R.id.swHoliday, R.id.swRandom).forEach {
+            findViewById<Switch>(it).apply {
+                if (tag != style) {
+                    tag = style
+                    trackDrawable = getDrawable(style.switchTrack)
+                }
+                trackTintList = track
+                thumbTintList = thumb
+            }
+        }
+    }
+
     private fun applyTextColor() {
         val color = Wallpaper.textColor(this)
         ink = color
         findViewById<HourChartView>(R.id.chart).ink = color
+        tintSwitches(color)
         findViewById<View>(R.id.root).invalidate()
         val effect = repository.textEffect
         val density = resources.displayMetrics.density
@@ -1013,13 +1070,16 @@ class MainActivity : ComponentActivity() {
     override fun attachBaseContext(base: Context) {
         // Nhan them vao co chu cua may, nen nguoi da chinh chu to trong he thong van duoc ton trong
         val config = Configuration(base.resources.configuration)
-        config.fontScale *= floatArrayOf(0.85f, 1f, 1.15f)[WeatherRepository(base).appText]
+        val zoom = floatArrayOf(0.85f, 1f, 1.3f)[WeatherRepository(base).appText]
+        // May da de chu to san thi khong nhan qua muc lam vo bo cuc
+        config.fontScale = (config.fontScale * zoom).coerceAtMost(maxOf(config.fontScale, 1.6f))
         super.attachBaseContext(base.createConfigurationContext(config))
     }
 
     private fun applyStyle() {
         val style = repository.style
         val root = findViewById<ViewGroup>(R.id.root)
+        tintSwitches(Wallpaper.textColor(this))
         val weather = shownWeather()
         Glass.backdrop(root, weather?.code ?: 0, weather?.isDay ?: true, style)
         applyCards(root, style)
