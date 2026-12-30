@@ -2,7 +2,7 @@
 
 Lịch âm dương và thời tiết cho bà con Việt Nam: xem ngày, xem tiết khí, biết trời sắp mưa hay nắng trước khi ra đồng.
 
-Ứng dụng Android, viết bằng Kotlin. Miễn phí, mã nguồn mở. Tác giả: Nguyễn Đức Hưng.
+Ứng dụng Android, viết bằng Kotlin. Miễn phí, mã nguồn công khai. Tác giả: Nguyễn Đức Hưng.
 
 ## Cài đặt
 
@@ -84,4 +84,4 @@ Tranh trong app được vẽ bằng mã Python với sự hỗ trợ của AI. 
 
 ## Giấy phép
 
-Mã nguồn mở theo giấy phép [MIT](LICENSE).
+Miễn phí cho mọi người dùng, **không được dùng để kiếm tiền**. Dùng lại mã nguồn phải ghi công khai tên tác giả. Xem [giấy phép](GIAY-PHEP.md).
