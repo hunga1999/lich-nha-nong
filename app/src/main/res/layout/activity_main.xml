@@ -306,7 +306,7 @@
             android:layout_marginTop="10dp" android:tag="card" android:background="@drawable/card_clear" android:text="Thêm widget ra màn hình chính" android:textAllCaps="false"
             android:textColor="#FFFFFF" android:textSize="15sp" android:fontFamily="sans-serif-medium" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#CCFFFFFF" android:textSize="13sp" android:autoLink="web" android:gravity="center" android:layout_marginTop="16dp" android:textColorLink="#FFFFFF" android:text="Dữ liệu: open-meteo.com" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#CCFFFFFF" android:textSize="13sp" android:gravity="center" android:layout_marginTop="6dp" android:layout_marginBottom="8dp" android:fontFamily="sans-serif-medium" android:text="Tác giả: Nguyễn Đức Hưng" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#CCFFFFFF" android:textSize="13sp" android:gravity="center" android:layout_marginTop="6dp" android:layout_marginBottom="8dp" android:fontFamily="sans-serif-medium" android:text="Tác giả: Nguyễn Đức Hưng\nMiễn phí cho mọi người, cấm dùng để kiếm tiền" />
     </LinearLayout>
 </ScrollView>
 </FrameLayout>
