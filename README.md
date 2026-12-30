@@ -6,7 +6,7 @@ Lịch âm dương và thời tiết cho bà con Việt Nam: xem ngày, xem ti�
 
 ## Cài đặt
 
-1. Trên điện thoại, mở trang [bản phát hành mới nhất](https://github.com/hunga1999/thoi-tiet-android/releases/latest) và tải file `.apk`.
+1. Trên điện thoại, mở trang [bản phát hành mới nhất](https://github.com/hunga1999/lich-nha-nong/releases/latest) và tải file `.apk`.
 2. Mở file vừa tải. Nếu máy hỏi, cho phép trình duyệt cài ứng dụng không rõ nguồn gốc.
 3. Bấm **Cài đặt**, mở app và cho phép quyền vị trí.
 
