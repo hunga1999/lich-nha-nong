@@ -1,65 +1,65 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Hướng dẫn cho Claude Code (claude.ai/code) khi làm việc với mã nguồn trong repo này.
 
-"Lịch Nhà Nông" is a Vietnamese lunar calendar and weather app for Android: Kotlin, classic Views (no Compose), a single `:app` module, package `com.example.thoitiet`, minSdk 26. The only runtime dependencies are androidx core, activity and work; JSON uses `org.json` and HTTP uses `HttpURLConnection`.
+"Lịch Nhà Nông" là app lịch âm dương và thời tiết cho Android: viết bằng Kotlin, dùng View truyền thống (không Compose), một module `:app`, package `com.example.thoitiet`, minSdk 26. Thư viện lúc chạy chỉ có androidx core, activity và work; đọc JSON bằng `org.json`, gọi mạng bằng `HttpURLConnection`.
 
-## Commands
+## Lệnh
 
-Needs JDK 17+ and Android SDK 35 (`local.properties` points to the SDK).
+Cần JDK 17 trở lên và Android SDK 35 (`local.properties` trỏ tới SDK).
 
-**Non-ASCII path:** when the checkout path contains Vietnamese characters, `gradlew` and `gradlew.bat` fail on Windows with `ClassNotFoundException: GradleWrapperMain`. Call the Gradle 8.11.1 binary directly instead (Git Bash):
+**Đường dẫn có dấu:** khi thư mục chứa repo có chữ tiếng Việt, `gradlew` và `gradlew.bat` trên Windows lỗi `ClassNotFoundException: GradleWrapperMain`. Khi đó gọi thẳng Gradle 8.11.1 (trong Git Bash):
 
 ```bash
-G=$(echo ~/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1/bin/gradle)   # JAVA_HOME must be set
+G=$(echo ~/.gradle/wrapper/dists/gradle-8.11.1-bin/*/gradle-8.11.1/bin/gradle)   # phải đặt JAVA_HOME trước
 "$G" assembleRelease   # -> app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-Tests and lint must additionally run from a copy at an ASCII-only path. Copy `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `local.properties`, `app/build.gradle.kts` and `app/src`, then from there:
+Test và lint còn phải chạy trên một bản sao đặt ở đường dẫn không dấu. Chép `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `local.properties`, `app/build.gradle.kts` và `app/src` sang đó rồi chạy:
 
 ```bash
 "$G" --parallel :app:testDebugUnitTest :app:lintDebug --continue
-"$G" :app:testDebugUnitTest --tests "com.example.thoitiet.LunarCalendarTest.tetNguyenDan"   # single test
+"$G" :app:testDebugUnitTest --tests "com.example.thoitiet.LunarCalendarTest.tetNguyenDan"   # chạy một test
 ```
 
-From an ASCII path, `./gradlew` works as usual. The release build is minified and has no signing config: sign the APK with `apksigner` before installing.
+Ở đường dẫn không dấu thì `./gradlew` chạy bình thường. Bản release được rút gọn mã và chưa có cấu hình ký: phải ký APK bằng `apksigner` rồi mới cài được.
 
-Tests are plain JVM JUnit 4 with no Robolectric, so only logic that doesn't touch Android framework classes is testable. Keep such logic in pure objects (`LunarCalendar`, `LunarRules`, `Almanac`, `Holidays`, `Advice`, `RandomOrder`...) and pass the date in as a parameter.
+Test là JUnit 4 chạy trên JVM, không có Robolectric, nên chỉ thử được phần không đụng tới lớp của Android. Giữ phần logic đó trong các object thuần (`LunarCalendar`, `LunarRules`, `Almanac`, `Holidays`, `Advice`, `RandomOrder`...) và truyền ngày vào qua tham số.
 
-## Conventions
+## Quy ước
 
-- Code comments are Vietnamese **without diacritics**. User-facing text is Vietnamese with diacritics, mostly hardcoded in Kotlin and layouts rather than in `strings.xml`.
-- `versionName` in `app/build.gradle.kts` deliberately includes the author's name (shown on Android's app info screen).
+- Ghi chú trong code viết tiếng Việt **không dấu**. Chữ hiện cho người dùng viết tiếng Việt có dấu, phần lớn ghi thẳng trong Kotlin và layout chứ không nằm trong `strings.xml`.
+- `versionName` trong `app/build.gradle.kts` cố ý kèm tên tác giả (hiện ở trang thông tin ứng dụng của Android).
 
-## Architecture
+## Kiến trúc
 
-**State lives in SharedPreferences.** There is no database or ViewModel. `WeatherRepository` is both the weather client/cache and the settings store (prefs `weather`); it is cheap to construct, so callers create one wherever needed. Other prefs files: `previews` (forecasts of saved places), `places`, `events`, `notify` (what has already been sent), `wallpaper`, `calendar_widget`, `tear_widget`.
+**Trạng thái nằm trong SharedPreferences.** Không có cơ sở dữ liệu hay ViewModel. `WeatherRepository` vừa tải và lưu thời tiết, vừa giữ cài đặt (prefs `weather`); tạo ra rất nhẹ nên cần ở đâu thì tạo ở đó. Các tệp prefs khác: `previews` (dự báo của các nơi đã lưu), `places`, `events`, `notify` (những gì đã gửi), `wallpaper`, `calendar_widget`, `tear_widget`.
 
-**Weather data flow.** `fetch()` stores the raw Open-Meteo JSON; `cached()`/`latest()` parse it again on read, relative to the current time. Past hours therefore drop off, and after 3 hours "current" readings are replaced by the forecast for this hour (`isForecast`). Newly added fields must be parsed as optional, because caches written by older app versions lack them. `cached()` returns null once the forecast has run out; `latest()` still returns it so the UI can say so. `fetch()` is for the current location only; saved places go through `preview()`, which must not overwrite that cache.
+**Luồng thời tiết.** `fetch()` lưu nguyên JSON của Open-Meteo; `cached()`/`latest()` mỗi lần đọc lại phân tích theo giờ hiện tại. Nhờ vậy các giờ đã qua tự rơi ra, và sau 3 tiếng thì số đo "hiện tại" được thay bằng dự báo của giờ này (`isForecast`). Trường mới thêm phải đọc kiểu có thể thiếu, vì dữ liệu do bản cũ lưu không có. `cached()` trả về null khi dự báo đã hết hạn; `latest()` vẫn trả về để giao diện báo cho người dùng. `fetch()` chỉ dành cho nơi đang xem; các nơi đã lưu đi qua `preview()`, không được ghi đè lên dữ liệu kia.
 
-**Background work.** `WeatherWorker` (periodic plus one-shot `NOW`) fetches, redraws the widgets and calls `Notifier.run`. `NotifyAlarm` fires at the user's chosen time so that date reminders work offline, then triggers a refresh. `BootReceiver` reschedules both. `Notifier.run` can be called from any of them: it is synchronized and dedupes through the `notify` prefs.
+**Chạy nền.** `WeatherWorker` (định kỳ, cộng thêm lần chạy ngay `NOW`) tải dữ liệu, vẽ lại widget và gọi `Notifier.run`. `NotifyAlarm` reo đúng giờ người dùng chọn để lời nhắc ngày vẫn chạy khi mất mạng, rồi gọi cập nhật. `BootReceiver` đặt lại lịch cho cả hai. `Notifier.run` có thể được gọi từ bất kỳ chỗ nào trong số đó: hàm này có khóa đồng bộ và tránh gửi trùng nhờ prefs `notify`.
 
-**Widgets.** The providers are `WeatherWidget`, `CalendarWidget`, `TearWidget` (tear-off "lịch bloc") and three small variants in `TearMiniWidget.kt`.
-- After a change to data or appearance, call `WeatherWidget.updateAll` and `CalendarWidget.updateAll`; the latter also redraws every tear-off widget.
-- `WeatherWidget`, `CalendarWidget` and `TearWidget` do their work on the single `WidgetThread` (in `WeatherWidget.kt`), with `goAsync()` in `onReceive`.
-- Never enqueue WorkManager work from `onUpdate`: WorkManager triggers `onUpdate` again, causing an infinite loop.
-- Browsing to another day or month is temporary: an alarm returns `CalendarWidget` and `TearWidget` to today after 30 seconds, and another alarm redraws at midnight.
-- `TearWidget` page flips use `partiallyUpdateAppWidget` so the old sheet can slide out, followed by a full redraw about 900 ms later.
+**Widget.** Gồm `WeatherWidget`, `CalendarWidget`, `TearWidget` (lịch bloc xé từng tờ) và ba kiểu nhỏ trong `TearMiniWidget.kt`.
+- Đổi dữ liệu hoặc giao diện xong thì gọi `WeatherWidget.updateAll` và `CalendarWidget.updateAll`; hàm sau vẽ lại luôn mọi widget lịch bloc.
+- `WeatherWidget`, `CalendarWidget` và `TearWidget` làm việc trên một luồng chung `WidgetThread` (trong `WeatherWidget.kt`), dùng `goAsync()` trong `onReceive`.
+- Không bao giờ xếp việc WorkManager từ `onUpdate`: WorkManager lại gọi `onUpdate`, thành vòng lặp vô tận.
+- Xem ngày hay tháng khác chỉ là tạm: sau 30 giây có hẹn giờ đưa `CalendarWidget` và `TearWidget` về hôm nay, và một hẹn giờ khác vẽ lại lúc nửa đêm.
+- `TearWidget` lật tờ bằng `partiallyUpdateAppWidget` để tờ cũ trượt ra, khoảng 900 ms sau thì vẽ lại toàn bộ.
 
-**App UI.** `MainActivity` hosts three tabs (calendar, weather, settings) in one layout, `activity_main.xml`. `CalendarTab` owns the calendar tab; the weather and settings tabs are handled in `MainActivity` itself.
+**Giao diện app.** `MainActivity` chứa ba tab (lịch, thời tiết, cài đặt) trong cùng layout `activity_main.xml`. `CalendarTab` lo tab lịch; tab thời tiết và cài đặt nằm ngay trong `MainActivity`.
 
-**Appearance** is the combination of three things:
-- `UiStyle` (NORMAL/CLEAR/FROST), applied through `Glass`. The live glass shader needs Android 13+ and more than 3 GB of RAM; everything else falls back to static drawables. Check both paths when changing it, since small emulators only show the fallback.
-- `Wallpaper`: `selected` is the user's choice, `chosen` lets a holiday override it, and `effective` also resolves "random" to today's picture. Use `effective` for what is actually on screen.
-- Text and calendar colours: the user's choice, otherwise the palette bundled with the picture (`Palette.holidays`, then `PicturePalettes`), otherwise a colour computed from the image.
+**Hình thức** do ba thứ ghép lại:
+- `UiStyle` (NORMAL/CLEAR/FROST), áp dụng qua `Glass`. Hiệu ứng kính động cần Android 13 trở lên và hơn 3 GB RAM; còn lại dùng hình tĩnh thay thế. Sửa phần này phải xem cả hai đường, vì máy ảo nhỏ chỉ hiện bản thay thế.
+- `Wallpaper`: `selected` là lựa chọn của người dùng, `chosen` cho ngày lễ được ghi đè, `effective` xử lý thêm chế độ ngẫu nhiên để ra ảnh của hôm nay. Muốn biết hình đang hiện thật thì dùng `effective`.
+- Màu chữ và màu lịch: theo người dùng chọn; không chọn thì theo bộ màu kèm ảnh (`Palette.holidays`, rồi `PicturePalettes`); không có nữa thì tính từ ảnh.
 
-**Lunar calendar.** `LunarCalendar` implements Hồ Ngọc Đức's algorithm at UTC+7, so results intentionally differ from the Chinese calendar in some years. `LunarRules` holds the edge cases for remembered dates: leap months never match, day 30 falls back to 29 in short months, and 29/2 falls back to 28/2.
+**Âm lịch.** `LunarCalendar` dùng thuật toán của Hồ Ngọc Đức ở múi giờ UTC+7, nên có năm cố ý khác lịch Trung Quốc. `LunarRules` giữ các trường hợp đặc biệt của ngày cần nhớ: tháng nhuận không bao giờ khớp, ngày 30 lùi về 29 ở tháng thiếu, và 29/2 lùi về 28/2.
 
-## Adding a picture
+## Thêm một bức tranh
 
-The `lich_*` images in `drawable-nodpi` serve both the tear-off calendar and the random wallpaper library. A new one needs:
-1. An entry in `TearPhotos.ALL`. Order matters: consecutive days must not show the same place. Wallpaper keys are indices into this array.
-2. A name at the same index in `PictureGallery.NAMES`.
-3. A palette in `PicturePalettes.kt`, which is generated by `tranh-ve/art/g/bang_mau.py`, a script kept outside this repo.
+Các ảnh `lich_*` trong `drawable-nodpi` dùng chung cho lịch bloc và kho hình nền ngẫu nhiên. Ảnh mới cần:
+1. Một dòng trong `TearPhotos.ALL`. Thứ tự có ý nghĩa: hai ngày liền nhau không được cùng một nơi. Khóa hình nền chính là vị trí trong mảng này.
+2. Tên ở đúng vị trí đó trong `PictureGallery.NAMES`.
+3. Bộ màu trong `PicturePalettes.kt`, tệp này do `tranh-ve/art/g/bang_mau.py` sinh ra (script để ngoài repo).
 
-New non-holiday `wall_*` presets in `Wallpaper.presets` also need a palette, in either `Palette.holidays` or `PicturePalettes`. `FeatureTest` checks that palettes exist and that the name count matches (it also hardcodes the size of `Palette.holidays`), but not that each name sits at the right index. The README states the size of the picture library (174), so update it too.
+Hình nền `wall_*` mới không thuộc ngày lễ trong `Wallpaper.presets` cũng cần bộ màu, đặt trong `Palette.holidays` hoặc `PicturePalettes`. `FeatureTest` kiểm tra có đủ bộ màu và đủ số tên (trong đó ghi cứng số phần tử của `Palette.holidays`), nhưng không kiểm tra tên có đặt đúng vị trí hay không. README có ghi số ảnh trong kho (174), nhớ sửa theo.
