@@ -10,7 +10,7 @@ object Advice {
     private val RAIN_CODES = setOf(61, 63, 65, 66, 67, 80, 81, 82)
     private val HEAVY_CODES = setOf(65, 67, 82)
 
-    // Kich ban loi nhac; {t} la buoi trong ngay
+    // Kich ban loi nhac; {t} la buoi trong ngay. Nhom co bon mang con thi xep theo buoi: sang, trua, chieu, toi
     private val THUNDER = arrayOf(
         "{t} có dông sét, bạn ở trong nhà cho an toàn nhé",
         "{t} trời dông, đừng ra chỗ trống bạn nhé",
@@ -44,23 +44,57 @@ object Advice {
         "{t} có mưa, đón con nhớ mang thêm áo mưa nhỏ",
         "{t} mưa, giữ chân khô ráo bạn nhé",
     )
+    // Mua vao buoi toi: khong nhac di lam, don con hay phoi do nua
+    private val RAIN_NIGHT = arrayOf(
+        "{t} có mưa, ra ngoài nhớ cầm theo ô nhé",
+        "{t} mưa, đường tối lại trơn, đi chậm thôi nha",
+        "{t} có mưa, thu quần áo vào kẻo ướt nhé",
+        "{t} mưa rả rích, pha cốc trà nóng cho ấm nhé",
+        "{t} có mưa, đóng cửa sổ trước khi ngủ bạn nhé",
+    )
     private val HEAT = arrayOf(
-        "Trời nóng lắm, nhớ uống nhiều nước và tránh nắng trưa",
-        "Nắng gắt đấy, đừng quên bình nước mang theo nha",
-        "Nóng quá, làm cốc nước mát rồi hãy làm tiếp nhé",
-        "Trời oi bức, mặc đồ thoáng cho dễ chịu bạn nhé",
-        "Nắng như đổ lửa, hạn chế ra ngoài từ 11h đến 15h",
-        "Trời nóng, để ý ông bà và trẻ nhỏ trong nhà nhé",
-        "Nóng thế này, ăn thêm trái cây cho mát người nha",
-        "Đừng để điều hoà quá lạnh kẻo sốc nhiệt bạn nhé",
+        arrayOf(
+            "Hôm nay nóng tới {max}°, việc ngoài trời làm sớm cho mát nhé",
+            "Nay nắng nóng {max}°, nhớ mang theo bình nước nha",
+            "Sáng còn dịu, tranh thủ đi chợ trước khi nắng gắt nhé",
+            "Hôm nay oi bức, mặc đồ thoáng cho dễ chịu bạn nhé",
+        ),
+        arrayOf(
+            "Trưa nóng lắm, hạn chế ra ngoài đến 15h nhé",
+            "Nắng như đổ lửa, nghỉ trưa chỗ mát bạn nhé",
+            "Trưa nay nóng, để ý ông bà và trẻ nhỏ trong nhà nhé",
+            "Nóng quá, làm cốc nước mát rồi hãy làm tiếp nhé",
+        ),
+        arrayOf(
+            "Chiều còn nóng, uống thêm nước bạn nhé",
+            "Nắng chiều vẫn gắt, đợi dịu bớt rồi hãy ra đồng nhé",
+            "Chiều oi, ăn thêm trái cây cho mát người nha",
+            "Đừng để điều hoà quá lạnh kẻo sốc nhiệt bạn nhé",
+        ),
+        arrayOf(
+            "Tối còn oi, mở cửa cho thoáng nhà nhé",
+            "Tối nóng, đừng tắm đêm kẻo cảm bạn nhé",
+            "Tối oi bức, uống đủ nước trước khi ngủ nha",
+            "Đêm nóng, đừng để quạt thổi thẳng vào người nhé",
+        ),
     )
     private val SUN = arrayOf(
-        "Nắng to, đội mũ và mặc áo chống nắng nhé",
-        "Ra đường nhớ che nắng kẻo rát da nha",
-        "Tia UV cao, thoa kem chống nắng rồi hãy đi",
-        "Nắng đẹp mà gắt, nhớ đeo kính râm nhé",
-        "Nắng lên mạnh, giữ da và mắt cho kỹ bạn nhé",
-        "Trời nắng rực, chọn đường có bóng cây mà đi",
+        arrayOf(
+            "Lát nữa nắng to, đội mũ và mặc áo chống nắng nhé",
+            "Tia UV hôm nay cao, thoa kem chống nắng rồi hãy đi",
+            "Sáng ra đường nhớ mang theo kính râm nhé",
+            "Hôm nay nắng gắt, chọn đường có bóng cây mà đi",
+        ),
+        arrayOf(
+            "Trưa nắng gắt, tránh ra ngoài lúc này nhé",
+            "Nắng trưa rát lắm, nhớ che kín tay và mặt nha",
+            "Tia UV đang cao nhất, ở chỗ râm bạn nhé",
+        ),
+        arrayOf(
+            "Nắng chiều còn gắt, ra ngoài nhớ đội mũ nhé",
+            "Chiều vẫn nắng rát, che nắng cẩn thận nha",
+            "Nắng xiên chói mắt, chạy xe nhớ đeo kính nhé",
+        ),
     )
     private val COLDER = arrayOf(
         "Mai trời trở lạnh, lấy sẵn áo ấm từ tối nay nhé",
@@ -72,22 +106,51 @@ object Advice {
         "Mai lạnh đấy, dậy nhớ uống cốc nước ấm",
     )
     private val COLD = arrayOf(
-        "Trời lạnh rồi, mặc ấm vào kẻo ốm bạn nhé",
-        "Se lạnh đấy, khoác thêm áo cho ấm nha",
-        "Lạnh thế này, ăn gì nóng nóng cho ấm bụng nhé",
-        "Trời rét, nhớ đi tất và giữ ấm cổ",
-        "Sáng nay lạnh, tắm nước ấm và đừng tắm khuya",
-        "Gió lạnh, chạy xe nhớ đeo găng tay nha",
-        "Trời lạnh, nhớ hỏi thăm ông bà giữ ấm nhé",
-        "Lạnh rồi, pha ấm trà gừng cho cả nhà đi",
+        arrayOf(
+            "Sáng nay lạnh, mặc ấm rồi hãy ra đường nhé",
+            "Sáng rét, uống cốc nước ấm cho tỉnh người nha",
+            "Gió lạnh, chạy xe sớm nhớ đeo găng tay nha",
+            "Sáng lạnh, ăn bát gì nóng cho ấm bụng nhé",
+        ),
+        arrayOf(
+            "Trưa vẫn lạnh, ăn món nóng cho ấm bụng nhé",
+            "Trưa trời rét, nghỉ trưa nhớ đắp chăn bạn nhé",
+            "Trưa còn lạnh, tắm gội lúc này là ấm nhất đấy",
+        ),
+        arrayOf(
+            "Chiều lạnh dần, khoác thêm áo khi về nhé",
+            "Chiều rét, nhớ hỏi thăm ông bà giữ ấm nhé",
+            "Chiều lạnh, quàng khăn giữ ấm cổ bạn nha",
+            "Chiều trở lạnh, pha ấm trà gừng cho cả nhà đi",
+        ),
+        arrayOf(
+            "Tối lạnh, đi tất và đắp chăn ấm bạn nhé",
+            "Đêm nay rét, đừng tắm khuya nha",
+            "Tối trời lạnh, ngâm chân nước ấm rồi ngủ nhé",
+            "Đêm lạnh, đừng đốt than sưởi trong phòng kín nhé",
+        ),
     )
     private val GAP = arrayOf(
-        "Sáng tối se lạnh, mang theo áo khoác mỏng nhé",
-        "Trưa ấm nhưng tối lạnh, nhớ cầm áo khoác nha",
-        "Ngày đêm chênh nhiệt, để ý cổ họng bạn nhé",
-        "Sáng mát trưa ấm, mặc nhiều lớp cho tiện nha",
-        "Thời tiết đỏng đảnh, giữ sức khoẻ bạn nhé",
-        "Về muộn thì nhớ khoác áo, tối trời lạnh đấy",
+        arrayOf(
+            "Sáng mát trưa ấm, mặc nhiều lớp cho tiện nha",
+            "Sáng se lạnh, mang theo áo khoác mỏng nhé",
+            "Sáng lạnh nhưng trưa ấm lên, đừng mặc dày quá nhé",
+        ),
+        arrayOf(
+            "Trưa ấm nhưng tối lạnh, đừng cất áo khoác vội nhé",
+            "Trưa ấm rồi, cởi bớt áo kẻo ra mồ hôi nha",
+            "Ngày đêm chênh nhiệt, để ý cổ họng bạn nhé",
+        ),
+        arrayOf(
+            "Chiều về trời se lại, nhớ cầm áo khoác nha",
+            "Về muộn thì nhớ khoác áo, tối trời lạnh đấy",
+            "Chiều tối nhiệt độ xuống nhanh, giữ ấm bạn nhé",
+        ),
+        arrayOf(
+            "Đêm lạnh hơn ban ngày nhiều, đắp thêm chăn nhé",
+            "Tối se lạnh, ra ngoài khoác thêm áo nha",
+            "Gần sáng trời lạnh, đóng bớt cửa sổ bạn nhé",
+        ),
     )
     private val FOG = arrayOf(
         "{t} sương mù dày, đi chậm thôi bạn nhé",
@@ -98,40 +161,93 @@ object Advice {
         "{t} mờ sương, qua đường nhớ nhìn kỹ hai bên",
     )
     private val DUST = arrayOf(
-        "Không khí hôm nay bụi, đeo khẩu trang giữ sức khoẻ nhé",
-        "Bụi mịn nhiều, ra đường nhớ khẩu trang nha",
-        "Không khí kém, hôm nay tập thể dục trong nhà thôi",
-        "Trời nhiều bụi, đóng bớt cửa sổ bạn nhé",
-        "Bụi cao, về nhà nhớ rửa mặt và súc miệng",
-        "Không khí không tốt, để trẻ chơi trong nhà nhé",
+        arrayOf(
+            "Sáng nay bụi nhiều, đeo khẩu trang rồi hãy đi nhé",
+            "Sáng không khí kém, tập thể dục trong nhà thôi nha",
+            "Trời nhiều bụi, khoan mở cửa sổ buổi sáng bạn nhé",
+        ),
+        arrayOf(
+            "Trưa không khí vẫn bụi, ra ngoài nhớ khẩu trang nha",
+            "Bụi mịn nhiều, ăn trưa trong nhà cho lành nhé",
+            "Không khí không tốt, để trẻ chơi trong nhà nhé",
+        ),
+        arrayOf(
+            "Chiều về nhớ đeo khẩu trang, không khí đang bụi đấy",
+            "Bụi cao, về nhà nhớ rửa mặt và súc miệng",
+            "Chiều nay không khí kém, hoãn chạy bộ một hôm nhé",
+        ),
+        arrayOf(
+            "Tối không khí còn bụi, đóng cửa sổ khi ngủ nhé",
+            "Tối bụi nhiều, rửa mũi bằng nước muối rồi ngủ nha",
+            "Không khí tối nay kém, đi dạo để hôm khác bạn nhé",
+        ),
     )
     private val WIND = arrayOf(
-        "Hôm nay gió to, đi đường chậm một chút nhé",
-        "Gió hơi mạnh đấy, chạy xe cẩn thận nha",
-        "Gió lớn, cài chặt cửa và cất chậu cây trên cao",
-        "Gió thổi mạnh, tránh đi dưới biển quảng cáo nhé",
-        "Trời lộng gió, phơi đồ nhớ kẹp cho chắc",
-        "Gió mạnh, giữ chắc tay lái bạn nhé",
+        arrayOf(
+            "Hôm nay gió to, đi đường chậm một chút nhé",
+            "Sáng gió mạnh, giữ chắc tay lái bạn nhé",
+            "Trời lộng gió, phơi đồ nhớ kẹp cho chắc",
+        ),
+        arrayOf(
+            "Trưa gió lớn, tránh đi dưới biển quảng cáo nhé",
+            "Gió đang mạnh, cất chậu cây trên cao xuống nha",
+            "Trưa lộng gió, để ý đồ đang phơi nhé",
+        ),
+        arrayOf(
+            "Chiều gió to, chạy xe về cẩn thận nha",
+            "Chiều gió mạnh, buộc lại mái bạt, giàn cây nhé",
+            "Gió lớn, về nhà nhớ thu đồ đang phơi nha",
+        ),
+        arrayOf(
+            "Tối gió mạnh, cài chặt cửa trước khi ngủ nhé",
+            "Đêm nay gió lớn, cất đồ ngoài hiên vào nha",
+            "Tối lộng gió, ra ngoài khoác thêm áo bạn nhé",
+        ),
     )
     private val WALK = arrayOf(
-        "Không khí trong lành, rảnh thì ra ngoài đi dạo một chút nhé",
-        "Hôm nay không khí tốt, đi bộ hít thở cho khoẻ nha",
-        "Không khí sạch, mở toang cửa đón gió vào nhà nhé",
-        "Trời trong veo, chạy bộ vài vòng thì tuyệt",
-        "Không khí đẹp, đưa người thân ra ngoài đi dạo đi",
-        "Ít bụi lắm, hôm nay tập ngoài trời được đấy",
-        "Không khí mát sạch, hít một hơi thật sâu nhé",
-        "Khí trời tốt, đạp xe đi làm thử một hôm xem",
+        arrayOf(
+            "Sáng nay không khí trong lành, đi bộ một vòng nhé",
+            "Không khí sạch, mở toang cửa đón gió vào nhà nhé",
+            "Sáng ít bụi, tập thể dục ngoài trời được đấy",
+            "Khí trời tốt, đạp xe đi làm thử một hôm xem",
+        ),
+        arrayOf(
+            "Không khí sạch, ăn trưa xong đi vài bước nhé",
+            "Trưa trời trong, ra chỗ có bóng cây hít thở chút nha",
+            "Không khí đang tốt, mở cửa cho nhà thoáng nhé",
+        ),
+        arrayOf(
+            "Chiều nay không khí tốt, chạy bộ vài vòng thì tuyệt",
+            "Chiều ít bụi, đưa các bé ra ngoài chơi nhé",
+            "Không khí chiều sạch, tan làm đi dạo một chút nha",
+        ),
+        arrayOf(
+            "Tối không khí trong lành, đi dạo cho dễ ngủ nhé",
+            "Tối ít bụi, mở cửa sổ đón gió mát nha",
+            "Không khí tối nay sạch, ra hiên ngồi hóng mát nhé",
+        ),
     )
     private val PLAIN = arrayOf(
-        "Chúc bạn một ngày bình an nhé",
-        "Đi đâu cũng nhớ giữ sức khoẻ bạn nhé",
-        "Hôm nay cũng cố gắng vừa sức thôi nha",
-        "Nhớ ăn đúng bữa đừng bỏ đói mình nhé",
-        "Mong ngày hôm nay nhẹ nhàng với bạn",
-        "Làm gì thì làm, nhớ nghỉ ngơi một chút",
-        "Chúc bạn gặp toàn chuyện vui hôm nay",
-        "Ra đường cẩn thận, về nhà bình an nhé",
+        arrayOf(
+            "Chúc bạn một ngày bình an nhé",
+            "Hôm nay cũng cố gắng vừa sức thôi nha",
+            "Nhớ ăn sáng rồi hãy đi bạn nhé",
+        ),
+        arrayOf(
+            "Trưa rồi, nhớ ăn đúng bữa đừng bỏ đói mình nhé",
+            "Nghỉ trưa một chút cho chiều tỉnh táo nha",
+            "Làm gì thì làm, nhớ nghỉ ngơi một chút",
+        ),
+        arrayOf(
+            "Chiều rồi, cố nốt rồi về với gia đình nhé",
+            "Chiều nay ra đường cẩn thận, về nhà bình an nhé",
+            "Mong buổi chiều nhẹ nhàng với bạn",
+        ),
+        arrayOf(
+            "Tối rồi, nghỉ ngơi cho lại sức bạn nhé",
+            "Chúc bạn một buổi tối bình an",
+            "Ngủ sớm giữ sức khoẻ bạn nhé",
+        ),
     )
 
     fun today(weather: Weather, now: Calendar = Calendar.getInstance()): List<String> {
@@ -143,9 +259,11 @@ object Advice {
         // Chi xet cac gio con lai cua hom nay
         val left = day.hours.filter { it.time.take(2).toInt() >= hour }
         val lines = mutableListOf<String>()
-        // Moi ngay lay cau ke tiep trong kich ban cho do nham chan
-        val turn = now.get(Calendar.DAY_OF_YEAR)
+        val slot = NiceDays.slot(hour)
+        // Moi ngay, moi buoi lay cau khac trong kich ban cho do nham chan
+        val turn = now.get(Calendar.DAY_OF_YEAR) + slot * 3
         fun say(script: Array<String>) = script[turn % script.size]
+        fun say(script: Array<Array<String>>) = say(script[slot]).replace("{max}", "${day.max}")
         fun say(script: Array<String>, at: Hour) = say(script).replace("{t}", period(at, hour))
 
         left.firstOrNull { it.code >= 95 }?.let { lines += mark("⛈️", say(THUNDER, it), "🏠") }
@@ -153,18 +271,20 @@ object Advice {
         when {
             day.wind >= 62 -> lines += mark("🌪️", "Gió giật mạnh lắm, hạn chế ra đường và để ý tin bão nhé", "⚠️")
             (tomorrow?.wind ?: 0) >= 62 -> lines += mark("🌪️", "Mai gió rất mạnh, tối nay nhớ xem tin bão nhé", "⚠️")
-            day.wind >= 39 -> lines += mark("💨", say(WIND), "🍃")
+            day.wind >= 39 && (slot < 3 || weather.wind >= 20) -> lines += mark("💨", say(WIND), "🍃")
         }
         left.firstOrNull { it.rain >= 50 || it.code in RAIN_CODES }?.let { first ->
-            lines += if (left.any { it.code in HEAVY_CODES }) mark("🌧️", say(HEAVY, first), "☔") else mark("🌦️", say(RAIN, first), "☂️")
+            lines += if (left.any { it.code in HEAVY_CODES }) mark("🌧️", say(HEAVY, first), "☔") else mark("🌦️", say(if (first.time.take(2).toInt() >= 18) RAIN_NIGHT else RAIN, first), "☂️")
         }
+        // So cao nhat, thap nhat la cua ca ngay: sang thi bao truoc, buoi khac phai con nong hay lanh that moi nhac
+        val hot = day.max >= 35 || day.feelsMax >= 38
         when {
-            day.max >= 35 || day.feelsMax >= 38 -> lines += mark("🥵", say(HEAT), "💧")
-            day.uv >= 8 && hour < 16 -> lines += mark("😎", say(SUN), "🧴")
+            hot && (slot == 0 || weather.feels >= if (slot == 3) 32 else 34) -> lines += mark("🥵", say(HEAT), "💧")
+            day.uv >= 8 && hour in 5..15 -> lines += mark("😎", say(SUN), "🧴")
         }
         if (tomorrow != null && (tomorrow.max <= day.max - 5 || tomorrow.min <= day.min - 5)) {
             lines += mark("🥶", say(COLDER), "🧣")
-        } else if (day.min <= 15) {
+        } else if (day.min <= 15 && (slot == 0 || weather.temp <= 20)) {
             lines += mark("❄️", say(COLD), "🧥")
         } else if (day.max - day.min >= 10) {
             lines += mark("🌡️", say(GAP), "🧥")

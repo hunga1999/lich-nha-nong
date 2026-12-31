@@ -5,7 +5,7 @@ package com.example.thoitiet
  * (tep nay do tranh-ve/art/g/bang_mau.py sinh ra). So cuoi la do phu toi de chu luon doc duoc.
  */
 internal object PicturePalettes {
-    private val table: Map<Int, Pair<Palette, Int>> = HashMap<Int, Pair<Palette, Int>>(706).apply {
+    private val table: Map<Int, Pair<Palette, Int>> = HashMap<Int, Pair<Palette, Int>>(746).apply {
         put(R.drawable.lich3_ao_sung, 0xFFDBC7, 0xFFBA6F, 0xFF6196, 0xFFB19E, 0xAAD3FA, 100)
         put(R.drawable.lich3_babe, 0xFFE7C7, 0xFFDB76, 0xFFBC61, 0xFFA29E, 0xAAF1FA, 70)
         put(R.drawable.lich3_bac_ha, 0xFFE1C7, 0xFFD263, 0xFFAB61, 0xFF9EA5, 0xAAE9FA, 110)
@@ -359,6 +359,26 @@ internal object PicturePalettes {
         put(R.drawable.wall_forest, 0xC7FFCA, 0xFFDE70, 0xFFBC57, 0xFFAE9E, 0xAAFAAE, 55)
         put(R.drawable.wall_blossom, 0xFFC7E1, 0xFFB879, 0xFF6196, 0xFFB19E, 0xAAE4FA, 75)
         put(R.drawable.wall_night, 0xD4DFFF, 0xFFDE70, 0xFFBC57, 0xFFAE9E, 0xAAEDFA, 55)
+        put(R.drawable.wall3_blossom, 0xFFC7DE, 0xFFB976, 0xFF6196, 0xFFB19E, 0xAADFFA, 70)
+        put(R.drawable.wall3_bridge, 0xD4E8FF, 0xFFDE70, 0xFFBB57, 0xFFAE9E, 0xAACFFA, 115)
+        put(R.drawable.wall3_buffalo, 0xFFE4C7, 0xFFDA79, 0xFFB361, 0xFF9EA0, 0xAAE4FA, 100)
+        put(R.drawable.wall3_fansipan, 0xD4EAFF, 0xFFDE70, 0xFFBC57, 0xFFAE9E, 0xAAD2FA, 95)
+        put(R.drawable.wall3_forest, 0xF1FFC7, 0xFFD261, 0xFFAE61, 0xFF9EA2, 0xAAEDFA, 90)
+        put(R.drawable.wall3_gate, 0xFFDEC7, 0xFFD065, 0xFFA261, 0xFF9EAA, 0xAAEDFA, 95)
+        put(R.drawable.wall3_halong, 0xFFDBC7, 0xFFCD6F, 0xFF8561, 0xFF9EBB, 0xAAFAF8, 105)
+        put(R.drawable.wall3_hoian, 0xD4E7FF, 0xFFD164, 0xFFA661, 0xFF9EA7, 0xAACEFA, 55)
+        put(R.drawable.wall3_hue, 0xFFDEC7, 0xFFD165, 0xFFA361, 0xFF9EA9, 0xAAECFA, 100)
+        put(R.drawable.wall3_lotus, 0xFFC7D2, 0xFFBB6B, 0xFF6182, 0xFFB19E, 0xAAD0FA, 115)
+        put(R.drawable.wall3_market, 0xFFE6C7, 0xFFDB78, 0xFFB861, 0xFFA09E, 0xAAD3FA, 100)
+        put(R.drawable.wall3_muine, 0xFFDBC7, 0xFFCF68, 0xFF9A61, 0xFF9EAF, 0xAAF1FA, 110)
+        put(R.drawable.wall3_night, 0xD4E8FF, 0xFFDE70, 0xFFBC57, 0xFFAE9E, 0xAACFFA, 55)
+        put(R.drawable.wall3_paddy, 0xFFEEC7, 0xFFDE70, 0xFFBB57, 0xFFAE9E, 0xAAD6FA, 75)
+        put(R.drawable.wall3_pagoda, 0xFFDBC7, 0xFFCF68, 0xFF9B61, 0xFF9EAE, 0xAAF1FA, 70)
+        put(R.drawable.wall3_sapa, 0xFFF6C7, 0xFFE269, 0xFFC157, 0xFFBB9E, 0xAAF9FA, 55)
+        put(R.drawable.wall3_sea, 0xD4E9FF, 0xFFDB77, 0xFFBA61, 0xFFA19E, 0xAAD1FA, 105)
+        put(R.drawable.wall3_sunrise, 0xFFDEC7, 0xFFD165, 0xFFA261, 0xFF9EAA, 0xAAEDFA, 110)
+        put(R.drawable.wall3_trangan, 0xFFF6C7, 0xFFE269, 0xFFC157, 0xFFBB9E, 0xAAD2FA, 80)
+        put(R.drawable.wall3_turtle, 0xFFDBC7, 0xFFCE6C, 0xFF8F61, 0xFF9EB6, 0xAAF7FA, 105)
     }
 
     private fun HashMap<Int, Pair<Palette, Int>>.put(id: Int, text: Int, weekend: Int, today: Int, holiday: Int, festival: Int, dim: Int) {

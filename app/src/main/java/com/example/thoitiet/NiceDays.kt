@@ -178,13 +178,16 @@ object NiceDays {
         "Nắng ấm chan hoà, chúc bạn nhiều năng lượng",
     )
 
+    /** Buoi trong ngay: 0 sang, 1 trua, 2 chieu, 3 toi. */
+    internal fun slot(hour: Int) = if (hour < 11) 0 else if (hour < 13) 1 else if (hour < 18) 2 else 3
+
     /**
      * Cau ngau nhien hop voi buoi, ngay trong tuan va kieu troi. Tron theo nam roi lay lan luot theo
      * ngay nen khong lap lai cho toi khi het ca nhom; trong cung mot buoi thi giu nguyen mot cau.
      */
     fun pick(now: Calendar, code: Int, max: Int): String {
         val hour = now.get(Calendar.HOUR_OF_DAY)
-        val slot = if (hour < 11) 0 else if (hour < 13) 1 else if (hour < 18) 2 else 3
+        val slot = slot(hour)
         val weekend = now.get(Calendar.DAY_OF_WEEK).let { it == Calendar.SATURDAY || it == Calendar.SUNDAY }
         val pool = listOf(MORNING, NOON, AFTERNOON, EVENING)[slot].toMutableList()
         pool += if (weekend) WEEKEND else WEEKDAY

@@ -449,9 +449,8 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
                 solarText.setTextColor(if (it.dayOff) holidayColor else festivalColor)
             }
             if (special) lunarText.setTypeface(cell.lunarFace, Typeface.BOLD)
-            // Ngay can nho: khong nen, so to dam co mau rieng va mot cham. To nen chi khi nguoi dung chon mau
+            // Ngay can nho: o nen dac mau rieng (to o duoi), so to dam va mot cham
             if (marked) {
-                if (!isToday && !isChosen) cell.view.background = null
                 val color = Wallpaper.eventColor(root.context)
                 solarText.text = SpannableString("$day").apply {
                     setSpan(RelativeSizeSpan(1.15f), 0, this.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -581,8 +580,6 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
         val GOLD = Color.parseColor("#FFE082")
         val HOLIDAY = Color.parseColor("#FF8A80")
         val FESTIVAL = Color.parseColor("#80DEEA")
-        /** Ngay can nho: sac hong tim, khong trung voi cuoi tuan, ngay le hay mung 1. */
-        val EVENT = Color.parseColor("#FF8FDC")
         private val WEEKDAYS = arrayOf("Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy")
     }
 }

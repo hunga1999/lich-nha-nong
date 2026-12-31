@@ -6,7 +6,39 @@ package com.example.thoitiet
  * [holiday] so ngay le duoc nghi, [festival] so ngay le thuong.
  */
 class Palette(val text: Int, val weekend: Int, val today: Int, val holiday: Int, val festival: Int) {
+    /** Nen o ngay can nho, lay theo sac cua chinh buc anh. */
+    val event: Int get() = eventFrom(festival, today)
+
     companion object {
+        /**
+         * Pha dam mau [base] thanh nen o lich: van sang de chu toi doc ro tren do.
+         * Gan sac voi vong hom nay [today] thi xoay sang sac khac cho khoi nham hai ngay.
+         */
+        fun eventFrom(base: Int, today: Int): Int {
+            val hue = hue(base)
+            val gap = Math.floorMod((hue - hue(today)).toInt() + 180, 360) - 180
+            val turned = if (kotlin.math.abs(gap) < 45) (hue + 200) % 360 else hue
+            fun channel(shift: Int): Int {
+                val k = (shift + turned / 60) % 6
+                return (255 * (1 - 0.5f * minOf(k, 4 - k, 1f).coerceAtLeast(0f))).toInt()
+            }
+            return 0xFF shl 24 or (channel(5) shl 16) or (channel(3) shl 8) or channel(1)
+        }
+
+        private fun hue(color: Int): Float {
+            val r = color shr 16 and 255
+            val g = color shr 8 and 255
+            val b = color and 255
+            val top = maxOf(r, g, b)
+            val span = (top - minOf(r, g, b)).toFloat()
+            return when {
+                span == 0f -> 0f
+                top == r -> ((g - b) / span * 60 + 360) % 360
+                top == g -> (b - r) / span * 60 + 120
+                else -> (r - g) / span * 60 + 240
+            }
+        }
+
         internal fun of(text: Long, weekend: Long, today: Long, holiday: Long, festival: Long) = Palette(
             argb(text), argb(weekend), argb(today), argb(holiday), argb(festival)
         )

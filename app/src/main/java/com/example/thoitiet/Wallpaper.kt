@@ -44,26 +44,46 @@ object Wallpaper {
 
     val presets = listOf(
         Triple("sunrise", "Bình minh", R.drawable.wall_sunrise),
+        Triple("sunrise3d", "Bình minh 3D", R.drawable.wall3_sunrise),
         Triple("sea", "Biển xanh", R.drawable.wall_sea),
+        Triple("sea3d", "Biển xanh 3D", R.drawable.wall3_sea),
         Triple("forest", "Rừng thông", R.drawable.wall_forest),
+        Triple("forest3d", "Rừng thông 3D", R.drawable.wall3_forest),
         Triple("blossom", "Hoa đào", R.drawable.wall_blossom),
+        Triple("blossom3d", "Hoa đào 3D", R.drawable.wall3_blossom),
         Triple("night", "Đêm trăng", R.drawable.wall_night),
+        Triple("night3d", "Đêm trăng 3D", R.drawable.wall3_night),
         // Phong canh va lang que Viet Nam, chi doi khi nguoi dung tu chon
         Triple("halong", "Hạ Long", R.drawable.wall_halong),
+        Triple("halong3d", "Hạ Long 3D", R.drawable.wall3_halong),
         Triple("turtle", "Hồ Gươm", R.drawable.wall_turtle),
+        Triple("turtle3d", "Hồ Gươm 3D", R.drawable.wall3_turtle),
         Triple("pagoda", "Một Cột", R.drawable.wall_pagoda),
+        Triple("pagoda3d", "Một Cột 3D", R.drawable.wall3_pagoda),
         Triple("hue", "Cố đô Huế", R.drawable.wall_hue),
+        Triple("hue3d", "Cố đô Huế 3D", R.drawable.wall3_hue),
         Triple("hoian", "Phố Hội", R.drawable.wall_hoian),
+        Triple("hoian3d", "Phố Hội 3D", R.drawable.wall3_hoian),
         Triple("trangan", "Tràng An", R.drawable.wall_trangan),
+        Triple("trangan3d", "Tràng An 3D", R.drawable.wall3_trangan),
         Triple("sapa", "Sa Pa", R.drawable.wall_sapa),
+        Triple("sapa3d", "Sa Pa 3D", R.drawable.wall3_sapa),
         Triple("fansipan", "Fansipan", R.drawable.wall_fansipan),
+        Triple("fansipan3d", "Fansipan 3D", R.drawable.wall3_fansipan),
         Triple("bridge", "Cầu Vàng", R.drawable.wall_bridge),
+        Triple("bridge3d", "Cầu Vàng 3D", R.drawable.wall3_bridge),
         Triple("muine", "Mũi Né", R.drawable.wall_muine),
+        Triple("muine3d", "Mũi Né 3D", R.drawable.wall3_muine),
         Triple("market", "Chợ nổi", R.drawable.wall_market),
+        Triple("market3d", "Chợ nổi 3D", R.drawable.wall3_market),
         Triple("paddy", "Lúa chín", R.drawable.wall_paddy),
+        Triple("paddy3d", "Lúa chín 3D", R.drawable.wall3_paddy),
         Triple("lotus", "Đầm sen", R.drawable.wall_lotus),
+        Triple("lotus3d", "Đầm sen 3D", R.drawable.wall3_lotus),
         Triple("buffalo", "Chiều quê", R.drawable.wall_buffalo),
+        Triple("buffalo3d", "Chiều quê 3D", R.drawable.wall3_buffalo),
         Triple("gate", "Cổng làng", R.drawable.wall_gate),
+        Triple("gate3d", "Cổng làng 3D", R.drawable.wall3_gate),
         Triple("tet", "Tết", R.drawable.wall_tet),
         Triple("hungking", "Giỗ Tổ", R.drawable.wall_hungking),
         Triple("national", "Cờ đỏ", R.drawable.wall_national),
@@ -226,7 +246,7 @@ object Wallpaper {
             light += Color.luminance(bitmap.getPixel(bitmap.width * x / 12, bitmap.height * y / 40)) / 48
         }
         val relight = key != PHOTO && key !in holidayKeys && key !in SkyArt.DARK
-        val anchor = if (key.startsWith(TEAR)) 0.62f else SkyArt.ANCHOR[key] ?: 0.8f
+        val anchor = if (key.startsWith(TEAR)) 0.62f else SkyArt.ANCHOR[key] ?: if (key.endsWith("3d")) 0.74f else 0.8f
         return Art(key, bitmap, anchor, relight, light).also { cachedArt = it }
     }
 
@@ -414,7 +434,9 @@ object Wallpaper {
 
     fun goldColor(context: Context): Int = skin(context)?.gold ?: CalendarTab.GOLD
 
-    fun eventColor(context: Context): Int = skin(context)?.event ?: CalendarTab.EVENT
+    /** Mau ngay can nho: theo bo mau cua anh dang hien, ke ca khi nguoi dung tu chon mau chu. Kieu nen giay, son mai co mau rieng. */
+    fun eventColor(context: Context): Int = skin(context)?.takeIf { WeatherRepository(context).style != UiStyle.SCENE }?.event
+        ?: Palette.eventFrom(paletteOf(effective(context))?.festival ?: CalendarTab.FESTIVAL, todayColor(context) ?: CalendarTab.TODAY)
 
     fun mutedColor(context: Context): Int = skin(context)?.dim ?: 0xB3FFFFFF.toInt()
 
@@ -522,11 +544,10 @@ object Wallpaper {
     /** Gan vao view de khong bi [tint] doi mau. */
     const val KEEP_COLOR = "keep"
 
-    /** Nen rieng cua mot ngay tren lich, null la khong to. Ngay can nho duoc uu tien hon ngay le. */
+    /** Nen rieng cua mot ngay tren lich, null la khong to. Ngay can nho luon co nen va duoc uu tien hon ngay le. */
     fun dayFill(context: Context, marked: Boolean, holiday: Holiday?): Int? {
         val repository = WeatherRepository(context)
-        val remember = if (marked) repository.rememberFill else 0
-        if (remember != 0) return remember
+        if (marked) return repository.rememberFill.takeIf { it != 0 } ?: eventColor(context)
         val color = when (holiday?.dayOff) {
             true -> repository.majorFill
             false -> repository.minorFill
@@ -557,12 +578,12 @@ internal object SkyArt {
     private val CLEAR = listOf("paddy", "gate", "sea", "lotus", "sapa", "turtle", "halong", "muine")
 
     /** Hinh von da la canh toi, khong ha sang them ve dem. */
-    val DARK = setOf("night", "hoian")
+    val DARK = setOf("night", "hoian", "night3d", "hoian3d")
 
     val ANCHOR = mapOf(
-        "tet" to 0.4f, "hungking" to 0.4f, "national" to 0.4f, "midautumn" to 0.35f, "newyear" to 0.52f,
-        "valentine" to 0.36f, "women" to 0.4f, "children" to 0.42f, "vulan" to 0.42f, "teacher" to 0.58f,
-        "christmas" to 0.5f, "blossom" to 0.15f, "night" to 0.6f, "sunrise" to 0.62f, "forest" to 0.6f, Wallpaper.PHOTO to 0.4f
+        "tet" to 0.4f, "hungking" to 0.4f, "national" to 0.4f, "midautumn" to 0.52f, "newyear" to 0.45f,
+        "valentine" to 0.36f, "women" to 0.4f, "children" to 0.48f, "vulan" to 0.64f, "teacher" to 0.62f,
+        "christmas" to 0.6f, "blossom" to 0.15f, "blossom3d" to 0.22f, "night" to 0.6f, "sunrise" to 0.62f, "forest" to 0.6f, Wallpaper.PHOTO to 0.4f
     )
 
     fun pick(code: Int, isDay: Boolean, hour: Int, day: Int): String = when {

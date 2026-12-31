@@ -532,9 +532,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         showRandom()
-        findViewById<TextView>(R.id.openGallery).apply {
-            text = "Kho ${TearPhotos.ALL.size} ảnh"
-            setOnClickListener { gallery.show(Wallpaper.effective(context)) { key -> useWallpaper(key) } }
+        findViewById<View>(R.id.openGallery).setOnClickListener {
+            gallery.show(Wallpaper.effective(this)) { key -> useWallpaper(key) }
         }
         findViewById<View>(R.id.randomNext).setOnClickListener {
             val key = Wallpaper.nextRandom(this)

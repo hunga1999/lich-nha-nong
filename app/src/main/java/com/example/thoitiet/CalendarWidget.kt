@@ -349,7 +349,7 @@ class CalendarWidget : AppWidgetProvider() {
                                 if (it.dayOff) Wallpaper.holidayColor(context) else Wallpaper.festivalColor(context)
                             )
                         }
-                        // Ngay can nho: khong nen, so to dam co mau rieng. To nen chi khi nguoi dung chon mau
+                        // Ngay can nho: o nen dac mau rieng (to o duoi), so to dam; may cu khong to mau duoc thi vien quanh o
                         if (marked) {
                             cell.setTextViewText(R.id.cellSolar, SpannableStringBuilder("$day").apply {
                                 style(0, StyleSpan(Typeface.BOLD), RelativeSizeSpan(1.15f))
@@ -361,6 +361,7 @@ class CalendarWidget : AppWidgetProvider() {
                         val background = when {
                             isToday -> R.drawable.ring_today
                             key == picked -> if (light) R.drawable.ring_selected_paper else R.drawable.ring_selected
+                            marked -> if (light) R.drawable.ring_selected_paper else R.drawable.ring_selected
                             else -> 0
                         }
                         cell.setInt(R.id.cellCircle, "setBackgroundResource", background)

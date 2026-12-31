@@ -99,7 +99,10 @@ class WeatherRepository(private val context: Context) {
         get() = prefs.getInt("calToday", 0)
         set(value) = prefs.edit { putInt("calToday", value) }
 
-    /** Mau nen cua ngay can nho, le lon (duoc nghi) va le thuong tren lich; 0 la khong to nen. */
+    /**
+     * Mau nen cua ngay can nho, le lon (duoc nghi) va le thuong tren lich; 0 la mac dinh:
+     * ngay can nho to mau [Wallpaper.eventColor], ngay le khong to nen.
+     */
     var rememberFill: Int
         get() = prefs.getInt("fillRemember", 0)
         set(value) = prefs.edit { putInt("fillRemember", value) }

@@ -171,6 +171,25 @@ class FeatureTest {
         assertTrue(lines[1], " Mai " in lines[1])
     }
 
+    /** Nong, lanh, gio, bui: moi buoi mot cau, va buoi toi khong con nhac chuyen nang. */
+    @Test
+    fun adviceFollowsTheTimeOfDay() {
+        fun at(hour: Int) = date(2027, 6, 1).apply { set(java.util.Calendar.HOUR_OF_DAY, hour) }
+        fun lines(day: Day, feels: Int, hour: Int) =
+            Advice.today(report(day).copy(temp = feels, feels = feels, wind = 25, air = AirQuality(170, 80)), at(hour))
+        val hot = forecast("2027-06-01", 28, 37, wind = 45)
+        val shown = listOf(8, 12, 15, 20).map { lines(hot, 36, it) }
+        shown.forEach { assertEquals(3, it.size) }
+        assertEquals(12, shown.flatten().toSet().size)
+        assertTrue(shown[0].any { "37°" in it })
+        assertTrue(lines(hot, 28, 21).none { "nóng" in it || "oi" in it })
+        // Sang lanh nhung trua da am thi khong bao lanh nua
+        val cold = forecast("2027-06-01", 13, 25)
+        assertTrue(lines(cold, 14, 8).any { "❄️" in it })
+        assertTrue(lines(cold, 25, 14).none { "❄️" in it })
+        assertTrue(shown.flatten().none { "{" in it })
+    }
+
     @Test
     fun adviceIsCalmWhenNothingHappens() {
         val lines = Advice.today(report(forecast("2027-03-01", 22, 28)), date(2027, 3, 1))
@@ -201,5 +220,19 @@ class PaletteTest {
     fun everyHolidayWallpaperHasItsOwnPalette() {
         assertTrue(Palette.holidays.keys.containsAll(Wallpaper.holidayKeys))
         assertEquals(26, Palette.holidays.size) // 11 ngày lễ và 15 cảnh Việt Nam
+    }
+
+    /** Nen ngay can nho theo anh: du sang cho chu toi va khong lan voi vong hom nay. */
+    @Test
+    fun eventColourFollowsThePicture() {
+        val palettes = Palette.holidays.values + TearPhotos.ALL.map { PicturePalettes.of(it)!! }
+        fun part(color: Int, shift: Int) = color shr shift and 255
+        palettes.forEach {
+            assertTrue(maxOf(part(it.event, 16), part(it.event, 8), part(it.event, 0)) == 255)
+            val apart = listOf(16, 8, 0).sumOf { shift -> kotlin.math.abs(part(it.event, shift) - part(it.today, shift)) }
+            assertTrue("$apart", apart > 100)
+        }
+        assertTrue(palettes.map { it.event }.toSet().size > 20)
+        assertEquals(0xFF7FFFFF.toInt(), Palette.eventFrom(0xFFB2EBEB.toInt(), 0xFFFFC93C.toInt()))
     }
 }
