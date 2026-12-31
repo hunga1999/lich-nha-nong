@@ -327,15 +327,25 @@ class GlassDrawable(
                 float2 shift = n * bend;
                 // Kinh trong chi nhoe nhe o giua cho chu de doc, sat mep trong han de thay ro doan be cong;
                 // kinh mo nhoe deu nhung van con nhin ra hinh ben duoi
-                float haze = mix(0.45 * (1.0 - smoothstep(0.30, 0.85, edge)), 0.72, frost);
+                float haze = mix(0.30 * (1.0 - smoothstep(0.30, 0.85, edge)), 0.72, frost);
+                // Kinh trong: cho nao hinh roi (hoa, la li ti) thi nhoe them dung cho do de chu nho van doc duoc
+                float middle = 1.0 - smoothstep(0.30, 0.85, edge);
+                if (usePhoto > 0.5 && frost < 0.5) {
+                    float busy = float(length(photo.eval(at).rgb - blurred.eval(at).rgb));
+                    haze = min(0.85, haze + middle * 0.60 * smoothstep(0.08, 0.35, busy));
+                }
                 half3 c = half3(
                     back(at + shift * 1.07, soft, haze).r,
                     back(at + shift, soft, haze).g,
                     back(at + shift * 0.93, soft, haze).b);
 
-                // Than kinh: lam toi nen cho chu trang noi ro, kinh mo phu them mot lop sua
-                c *= half(mix(0.76, 0.80, frost) - usePhoto * 0.10);
-                c = mix(c, half3(1.0), half(mix(0.03, 0.09, frost) + raised * 0.17));
+                // Than kinh: anh nen da duoc phu toi san nen kinh trong gan nhu khong lam toi them;
+                // kinh mo lam toi roi phu mot lop sua
+                c *= half(mix(0.88 + usePhoto * 0.07, 0.80 - usePhoto * 0.10, frost));
+                // Cho nen sang choi thi diu bot, cho toi thi de nguyen
+                float light = float(dot(c, half3(0.30, 0.59, 0.11)));
+                c *= half(1.0 - 0.22 * smoothstep(0.55, 0.85, light) * middle * (1.0 - frost));
+                c = mix(c, half3(1.0), half(mix(0.04, 0.09, frost) + raised * 0.17));
                 // Phan sang: vien manh, ruc o hai phia doi dien nguon sang
                 float facing = dot(n, normalize(float2(-0.55, -0.83)));
                 float spot = pow(abs(facing), 3.0);
