@@ -199,7 +199,8 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         when (sky.effect) {
             Sky.Effect.NONE, Sky.Effect.CLOUDS -> return false
             Sky.Effect.RAINBOW -> {
-                if (skin == null) rainbow(canvas, w * 0.3f, h * 0.62f, w)
+                // Khung det (o tranh, widget) thi tam vong nam duoi chan khung, khong thi ra ca vong tron
+                if (skin == null && h > w) rainbow(canvas, w * 0.3f, h * 0.62f, minOf(w, h * 0.56f))
                 else rainbow(canvas, w * 0.42f, h * 1.18f, minOf(w * 0.66f, h))
                 return false
             }

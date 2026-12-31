@@ -131,12 +131,17 @@ class WeatherWidget : AppWidgetProvider() {
         /** Dang dung hinh nen thi widget hien dung hinh do thay cho nen mau theo thoi tiet. */
         fun showPicture(
             context: Context, manager: AppWidgetManager, id: Int, views: RemoteViews,
-            root: Int, image: Int, fallbackHeight: Int
+            root: Int, image: Int, fallbackHeight: Int, weather: Weather? = null, background: Int = 0
         ) {
             val options = manager.getAppWidgetOptions(id)
             val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 320
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: fallbackHeight
-            val picture = Wallpaper.widgetPicture(context, width, height)
+            val plain = Wallpaper.widgetPicture(context, width, height)
+            // Hieu ung hong thi van con nen binh thuong
+            val picture = weather?.let {
+                runCatching { SkyWidget.picture(context, Sky.now(it), plain, background, width, height, it.updatedAt / 60_000) }
+                    .onFailure { error -> Log.w("ThoiTiet", "Khong ve duoc hieu ung widget", error) }.getOrNull()
+            } ?: plain
             views.setViewVisibility(image, if (picture == null) View.GONE else View.VISIBLE)
             if (picture == null) return
             views.setImageViewBitmap(image, picture)
@@ -175,11 +180,9 @@ class WeatherWidget : AppWidgetProvider() {
             views.setTextColor(R.id.widgetLunar, skin?.gold ?: if (ink == Color.WHITE) Color.parseColor("#FFE9A8") else ink)
             views.setTextColor(R.id.widgetAqi, ink)
             // Chua co du lieu van phai doi nen theo kieu da chon
-            views.setInt(
-                R.id.widgetRoot, "setBackgroundResource",
-                WeatherCodes.widgetBackground(weather?.code ?: 0, weather?.isDay ?: true, repository.style)
-            )
-            showPicture(context, manager, id, views, R.id.widgetRoot, R.id.widgetPicture, 160)
+            val background = WeatherCodes.widgetBackground(weather?.code ?: 0, weather?.isDay ?: true, repository.style)
+            views.setInt(R.id.widgetRoot, "setBackgroundResource", background)
+            showPicture(context, manager, id, views, R.id.widgetRoot, R.id.widgetPicture, 160, weather, background)
             if (weather == null) {
                 views.setTextViewText(R.id.widgetPlace, context.getString(R.string.widget_empty))
             } else {

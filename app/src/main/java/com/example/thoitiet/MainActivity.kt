@@ -986,15 +986,9 @@ class MainActivity : ComponentActivity() {
     private fun showArt(weather: Weather?) {
         val code = weather?.code ?: 0
         val isDay = weather?.isDay ?: (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 6..17)
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val today = weather?.days?.firstOrNull()
-        val sky = Sky.of(
-            code, isDay, hour, Sky.wind(weather?.wind ?: 0, weather?.gust ?: 0), weather?.justRained == true,
-            lowSun = today != null && Sky.lowSun("$hour:${Calendar.getInstance().get(Calendar.MINUTE)}", today.sunrise, today.sunset),
-            // Hinh nen dem thuong da co trang san
-            lunarDay = if (skin == null && Glass.picture == null) LunarCalendar.today().day else 0
-        )
-        val effect = if (weather == null || weather.expired) Sky(Sky.Effect.NONE, false, sky.light) else sky
+        // Hinh nen dem thuong da co trang san
+        val effect = weather?.let { Sky.now(it, if (skin == null && Glass.picture == null) LunarCalendar.today().day else 0) }
+        val sky = effect ?: Sky.of(code, isDay, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
         val skin = skin
         if (skin == null) {
             findViewById<ArtView>(R.id.weatherArt).show(null, null, 0f, false, effect, Glass.picture?.sharp ?: plainBackground(code, isDay))

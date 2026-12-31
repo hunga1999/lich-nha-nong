@@ -1,5 +1,6 @@
 package com.example.thoitiet
 
+import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -54,6 +55,15 @@ internal data class Sky(
             if (code in 0..2 && !isDay && lunarDay > 0) moon(lunarDay, hour) else null
         )
 
+        /** Troi luc nay theo thoi tiet [weather]; du bao da het han thi khong co hieu ung. */
+        fun now(weather: Weather, lunarDay: Int = 0, at: Calendar = Calendar.getInstance()): Sky {
+            val hour = at.get(Calendar.HOUR_OF_DAY)
+            val today = weather.days.firstOrNull()
+            val low = today != null && lowSun("$hour:${at.get(Calendar.MINUTE)}", today.sunrise, today.sunset)
+            val sky = of(weather.code, weather.isDay, hour, wind(weather.wind, weather.gust), weather.justRained, low, lunarDay)
+            return if (weather.expired) Sky(Effect.NONE, false, sky.light) else sky
+        }
+
         /** Gio giat thuong gap ruoi gio trung binh; mo hinh hay doan thap gio trung binh trong bao nen lay so lon hon. */
         fun wind(mean: Int, gust: Int) = maxOf(mean, gust * 2 / 3)
 
@@ -96,18 +106,20 @@ internal data class Sky(
         /** Mot tia set: [flash] la do sang ca bau troi, [bolt] la do sang cua tia, [x] 0..1, [seed] de moi tia mot dang. */
         class Lightning(val flash: Float, val bolt: Float, val x: Float, val seed: Float)
 
-        private const val SLOT = 7f
+        private const val SLOT = 5f
 
         /** Set danh cach nhau thua, that thuong; loe roi tat dan, co mot nhip lap lai yeu hon nhu set that. */
         fun lightning(time: Float): Lightning? {
             val slot = (time / SLOT).toInt()
-            if (noise(slot, 1) < 0.25f) return null
+            if (noise(slot, 1) < 0.2f) return null
             val age = time - slot * SLOT - noise(slot, 2) * (SLOT - 1.5f)
             if (age < 0 || age > 1.2f) return null
             val again = 0.13f + 0.12f * noise(slot, 3)
             val flash = exp(-age * 8) + if (age > again) 0.6f * exp(-(age - again) * 6) else 0f
-            // Hai phan ba so lan thay tia, con lai la chop trong may
-            val bolt = if (noise(slot, 4) > 0.34f) flash.coerceAtMost(1f) else 0f
+            // Ba phan tu so lan thay tia, con lai la chop trong may
+            // Tia con luu lai trong mat lau hon anh loe cua bau troi
+            val glow = exp(-age * 4) + if (age > again) 0.5f * exp(-(age - again) * 5) else 0f
+            val bolt = if (noise(slot, 4) > 0.25f) glow.coerceAtMost(1f) else 0f
             return Lightning(flash.coerceAtMost(1f) * (0.55f + 0.45f * noise(slot, 5)), bolt, 0.15f + 0.7f * noise(slot, 6), slot % 97f)
         }
 

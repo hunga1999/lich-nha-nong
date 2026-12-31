@@ -229,7 +229,7 @@ internal class SkyShader(private val density: Float) {
                     + (noise(float2(u.y / 19.0, seed + 5.0)) - 0.5) * 30.0 + (noise(float2(u.y / 5.0, seed + 9.0)) - 0.5) * 9.0;
                 float d = abs(u.x - path);
                 float fade = 1.0 - smoothstep(end * 0.7, end, u.y);
-                float light = ((1.0 - smoothstep(0.5, 1.7, d)) + 0.50 * exp(-d / 5.0) + 0.22 * exp(-d / 30.0)) * fade;
+                float light = ((1.0 - smoothstep(0.9, 2.4, d)) + 0.62 * exp(-d / 6.0) + 0.30 * exp(-d / 34.0)) * fade;
                 for (int i = 0; i < 3; i++) {
                     float k = float(i);
                     float from = end * (0.18 + 0.22 * k);
@@ -239,7 +239,7 @@ internal class SkyShader(private val density: Float) {
                     float x = path + side * go * (0.45 + 0.4 * hash(float2(seed, k + 30.0))) + (noise(float2(u.y / 8.0, seed + k * 7.0)) - 0.5) * 14.0 * smoothstep(0.0, 20.0, go);
                     float b = abs(u.x - x);
                     float on = step(0.0, go) * (1.0 - smoothstep(reach * 0.4, reach, go));
-                    light += on * (0.6 * (1.0 - smoothstep(0.3, 1.1, b)) + 0.20 * exp(-b / 4.0));
+                    light += on * (0.8 * (1.0 - smoothstep(0.5, 1.5, b)) + 0.28 * exp(-b / 5.0));
                 }
                 return light;
             }
@@ -286,7 +286,7 @@ internal class SkyShader(private val density: Float) {
                     float2 c = float2(strike.z * size.x, 0.0);
                     float clouds = 0.45 + 0.9 * fbm(u / 95.0 + strike.w);
                     float glow = exp(-length((u - c) / float2(size.x * 0.8, size.y * 0.42))) * clouds;
-                    o = over(o, float3(0.80, 0.86, 1.0), flash * (0.10 + 0.55 * glow) * edge);
+                    o = over(o, float3(0.80, 0.86, 1.0), flash * (0.12 + 0.62 * glow) * edge);
                     o = over(o, float3(0.95, 0.96, 1.0), strike.y * bolt(u) * edge);
                 }
                 return o;
