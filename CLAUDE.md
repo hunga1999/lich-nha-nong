@@ -49,7 +49,7 @@ Test là JUnit 4 chạy trên JVM, không có Robolectric, nên chỉ thử đư
 **Giao diện app.** `MainActivity` chứa ba tab (lịch, thời tiết, cài đặt) trong cùng layout `activity_main.xml`. `CalendarTab` lo tab lịch; tab thời tiết và cài đặt nằm ngay trong `MainActivity`.
 
 **Hình thức** do ba thứ ghép lại:
-- `UiStyle` (NORMAL/CLEAR/FROST), áp dụng qua `Glass`. Hiệu ứng kính động cần Android 13 trở lên và hơn 3 GB RAM; còn lại dùng hình tĩnh thay thế. Sửa phần này phải xem cả hai đường, vì máy ảo nhỏ chỉ hiện bản thay thế.
+- `UiStyle` gồm 6 kiểu: PAPER, SCENE, LACQUER có bộ `Skin` riêng; NORMAL, CLEAR, FROST áp dụng qua `Glass`. Hiệu ứng kính động cần Android 13 trở lên và hơn 3 GB RAM; còn lại dùng hình tĩnh thay thế. Sửa phần này phải xem cả hai đường, vì máy ảo nhỏ chỉ hiện bản thay thế.
 - `Wallpaper`: `selected` là lựa chọn của người dùng, `chosen` cho ngày lễ được ghi đè, `effective` xử lý thêm chế độ ngẫu nhiên để ra ảnh của hôm nay. Muốn biết hình đang hiện thật thì dùng `effective`.
 - Màu chữ và màu lịch: theo người dùng chọn; không chọn thì theo bộ màu kèm ảnh (`Palette.holidays`, rồi `PicturePalettes`); không có nữa thì tính từ ảnh.
 

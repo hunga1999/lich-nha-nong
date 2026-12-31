@@ -33,9 +33,9 @@ App có ba tab ở cuối màn hình.
 ### Cài đặt
 
 - **Thông báo:** báo sắp mưa, bản tin buổi sáng, nhắc mùng 1, rằm và ngày cần nhớ
-- **Giao diện:** bình thường, kính trong, kính mờ
+- **Giao diện:** 6 kiểu: giấy dó, toàn cảnh, sơn mài, bình thường, kính trong, kính mờ
 - **Cỡ chữ:** nhỏ, vừa, lớn, chỉnh riêng cho app và widget
-- **Hình nền:** theo thời tiết, hình vẽ sẵn, kho 348 tranh Việt Nam, ngẫu nhiên mỗi ngày hoặc ảnh của bạn; màu chữ đổi theo ảnh
+- **Hình nền:** theo thời tiết, hình có sẵn, kho 348 tranh Việt Nam (vẽ và dựng 3D), ngẫu nhiên mỗi ngày hoặc ảnh của bạn; màu chữ đổi theo ảnh
 - **Màu chữ:** chạm vào ô màu có sẵn, hoặc pha bằng vòng tròn màu, ARGB, mã `#AARRGGBB`
 - **Hiệu ứng chữ:** bóng, phát sáng, chuyển sắc
 - **Màu lịch:** ngày thường, cuối tuần, vòng hôm nay, nền ngày lễ và ngày cần nhớ
@@ -80,7 +80,7 @@ Dữ liệu thời tiết từ [open-meteo.com](https://open-meteo.com). Âm l�
 
 ## Nguồn hình
 
-Tranh trong app được vẽ bằng mã Python với sự hỗ trợ của AI. Bản đồ trong hình nền ngày Giỗ Tổ (`wall_hungking.webp`) lấy từ [Flag map of Vietnam.svg](https://commons.wikimedia.org/wiki/File:Flag_map_of_Vietnam.svg) (phạm vi công cộng).
+Tranh trong app được vẽ bằng mã Python hoặc dựng 3D bằng Blender, với sự hỗ trợ của AI. Bản đồ trong hình nền ngày Giỗ Tổ (`wall_hungking.webp`) lấy từ [Flag map of Vietnam.svg](https://commons.wikimedia.org/wiki/File:Flag_map_of_Vietnam.svg) (phạm vi công cộng).
 
 ## Giấy phép
 
