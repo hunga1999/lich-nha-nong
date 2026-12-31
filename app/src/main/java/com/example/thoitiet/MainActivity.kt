@@ -987,7 +987,7 @@ class MainActivity : ComponentActivity() {
         val code = weather?.code ?: 0
         val isDay = weather?.isDay ?: (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 6..17)
         // Hinh nen dem thuong da co trang san
-        val effect = weather?.let { Sky.now(it, if (skin == null && Glass.picture == null) LunarCalendar.today().day else 0) }
+        val effect = weather?.let { Sky.now(it, if (skin == null && Glass.picture == null) Testing.lunarDay ?: LunarCalendar.today().day else 0) }
         val sky = effect ?: Sky.of(code, isDay, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
         val skin = skin
         if (skin == null) {

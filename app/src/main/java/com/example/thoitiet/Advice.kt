@@ -9,6 +9,7 @@ import java.util.Locale
 object Advice {
     private val RAIN_CODES = setOf(61, 63, 65, 66, 67, 80, 81, 82)
     private val HEAVY_CODES = setOf(65, 67, 82)
+    private val SNOW_CODES = setOf(71, 73, 75, 77, 85, 86)
 
     // Kich ban loi nhac; {t} la buoi trong ngay. Nhom co bon mang con thi xep theo buoi: sang, trua, chieu, toi
     private val THUNDER = arrayOf(
@@ -51,6 +52,13 @@ object Advice {
         "{t} có mưa, thu quần áo vào kẻo ướt nhé",
         "{t} mưa rả rích, pha cốc trà nóng cho ấm nhé",
         "{t} có mưa, đóng cửa sổ trước khi ngủ bạn nhé",
+    )
+    private val SNOW = arrayOf(
+        "{t} có tuyết, mặc thật ấm và đi giày chống trơn nhé",
+        "{t} tuyết rơi, đường trơn lắm, đi chậm thôi bạn nhé",
+        "{t} có tuyết, nhớ quàng khăn và đeo găng tay nha",
+        "{t} tuyết rơi, che chắn cho cây và vật nuôi nhé",
+        "{t} có tuyết, đi đèo dốc nhớ xem đường trước nha",
     )
     private val HEAT = arrayOf(
         arrayOf(
@@ -273,9 +281,11 @@ object Advice {
             (tomorrow?.wind ?: 0) >= 62 -> lines += mark("🌪️", "Mai gió rất mạnh, tối nay nhớ xem tin bão nhé", "⚠️")
             day.wind >= 39 && (slot < 3 || weather.wind >= 20) -> lines += mark("💨", say(WIND), "🍃")
         }
-        left.firstOrNull { it.rain >= 50 || it.code in RAIN_CODES }?.let { first ->
+        // Kha nang mua cua Open-Meteo tinh ca tuyet
+        left.firstOrNull { (it.rain >= 50 && !isSnow(it.code)) || it.code in RAIN_CODES }?.let { first ->
             lines += if (left.any { it.code in HEAVY_CODES }) mark("🌧️", say(HEAVY, first), "☔") else mark("🌦️", say(if (first.time.take(2).toInt() >= 18) RAIN_NIGHT else RAIN, first), "☂️")
         }
+        left.firstOrNull { isSnow(it.code) }?.let { lines += mark("🌨️", say(SNOW, it), "🧤") }
         // So cao nhat, thap nhat la cua ca ngay: sang thi bao truoc, buoi khac phai con nong hay lanh that moi nhac
         val hot = day.max >= 35 || day.feelsMax >= 38
         when {
@@ -294,7 +304,7 @@ object Advice {
 
         // Ngay dep troi: khong co gi phai lo, khong mua gio, khong qua nong lanh
         val aqi = weather.air?.aqi
-        val wet = left.any { it.rain >= 30 || it.code in RAIN_CODES || it.code >= 95 }
+        val wet = left.any { it.rain >= 30 || it.code in RAIN_CODES || isSnow(it.code) || it.code >= 95 }
         val pleasant = !wet && day.wind < 39 && day.max in 18..33
         if (lines.isEmpty() && pleasant && (aqi ?: 0) <= 100) {
             lines += NiceDays.pick(now, day.code, day.max)
@@ -303,6 +313,8 @@ object Advice {
 
         return lines.ifEmpty { listOf(mark("🍀", say(PLAIN), "💛")) }
     }
+
+    fun isSnow(code: Int) = code in SNOW_CODES
 
     private fun mark(before: String, text: String, after: String) = "$before $text $after"
 

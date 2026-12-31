@@ -287,6 +287,7 @@ class WeatherRepository(private val context: Context) {
     }.getOrNull()
 
     private fun download(url: String): String {
+        Testing.api?.invoke(url)?.let { return it }
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = 15_000
         connection.readTimeout = 15_000

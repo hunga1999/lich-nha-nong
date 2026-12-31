@@ -171,6 +171,18 @@ class FeatureTest {
         assertTrue(lines[1], " Mai " in lines[1])
     }
 
+    @Test
+    fun snowIsNotAnnouncedAsRain() {
+        val morning = date(2027, 3, 1).apply { set(java.util.Calendar.HOUR_OF_DAY, 7) }
+        val snow = listOf(Hour("08:00", 0, 71, true, 90), Hour("15:00", 0, 75, true, 90))
+        val lines = Advice.today(report(forecast("2027-03-01", -3, 1, hours = snow)), morning)
+        assertEquals(1, lines.count { "tuyết" in it })
+        assertTrue(lines.none { "mưa" in it })
+        // Sang tuyet, chieu chuyen mua thi nhac ca hai
+        val mixed = Advice.today(report(forecast("2027-03-01", 0, 5, hours = listOf(snow[0], Hour("15:00", 4, 61, true, 80)))), morning)
+        assertTrue(mixed.any { "tuyết" in it } && mixed.any { "Chiều nay" in it })
+    }
+
     /** Nong, lanh, gio, bui: moi buoi mot cau, va buoi toi khong con nhac chuyen nang. */
     @Test
     fun adviceFollowsTheTimeOfDay() {

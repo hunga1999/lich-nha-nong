@@ -63,6 +63,7 @@ Test là JUnit 4 chạy trên JVM, không có Robolectric, nên chỉ thử đư
 - Bản máy tính và bản web lấy shader từ `SkyShader.kt` bằng script `tools/sinh-du-lieu.mjs` của bản máy tính. Sửa shader xong phải chạy lại script đó; script thay theo chuỗi trong `main` nên đổi tên hàm hay điều kiện ở đó thì sửa cả script.
 - Open-Meteo không có mã bão nên bão suy từ sức gió (`Sky.gale`). Cầu vồng chỉ hiện khi vừa tạnh mưa (`Weather.justRained`), có nắng và mặt trời còn thấp.
 - Trăng chỉ vẽ khi nền là màu trơn, vì tranh đêm thường đã có trăng.
+- Thử các loại trời: `assembleThu` ra app riêng "Thử thời tiết" (`com.example.thoitiet.thu`, mã ở `app/src/thu`), có nút "Thử trời" để chọn cảnh. `MockApi` trả JSON dạng Open-Meteo qua móc `Testing` trong `WeatherRepository.download`; app chính không bao giờ đặt `Testing`. Lời nhắc và giờ trên màn hình vẫn theo giờ thật.
 
 **Lời nhắc.** `Advice.today` chọn câu theo dự báo và theo buổi (`NiceDays.slot`: sáng, trưa, chiều, tối). Số cao nhất, thấp nhất là của cả ngày, nên câu nóng, lạnh sau buổi sáng còn phải xét nhiệt độ hiện tại.
 

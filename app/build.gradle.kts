@@ -21,6 +21,12 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
+        // App thu thoi tiet gia (src/thu), cai song song voi app chinh
+        create("thu") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".thu"
+            matchingFallbacks += "debug"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

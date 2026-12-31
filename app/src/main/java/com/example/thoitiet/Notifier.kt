@@ -39,7 +39,11 @@ object Notifier {
             now - state.getLong("rainAt", 0) > RAIN_GAP
         ) {
             comingRain(weather)?.let {
-                show(context, 1, "rain", "Trời sắp mưa rồi", "Khoảng ${it.time} có thể mưa (${it.rain}%) ở ${weather.place}. Nhớ mang áo mưa nhé!")
+                if (Advice.isSnow(it.code)) {
+                    show(context, 1, "rain", "Trời sắp có tuyết", "Khoảng ${it.time} có thể có tuyết (${it.rain}%) ở ${weather.place}. Nhớ mặc ấm nhé!")
+                } else {
+                    show(context, 1, "rain", "Trời sắp mưa rồi", "Khoảng ${it.time} có thể mưa (${it.rain}%) ở ${weather.place}. Nhớ mang áo mưa nhé!")
+                }
                 state.edit { putLong("rainAt", now) }
             }
         }

@@ -56,7 +56,7 @@ internal data class Sky(
         )
 
         /** Troi luc nay theo thoi tiet [weather]; du bao da het han thi khong co hieu ung. */
-        fun now(weather: Weather, lunarDay: Int = 0, at: Calendar = Calendar.getInstance()): Sky {
+        fun now(weather: Weather, lunarDay: Int = 0, at: Calendar = Testing.clock()): Sky {
             val hour = at.get(Calendar.HOUR_OF_DAY)
             val today = weather.days.firstOrNull()
             val low = today != null && lowSun("$hour:${at.get(Calendar.MINUTE)}", today.sunrise, today.sunset)
