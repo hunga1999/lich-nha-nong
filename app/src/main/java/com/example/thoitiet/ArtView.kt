@@ -14,42 +14,20 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.Build
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
+import androidx.annotation.RequiresApi
 import androidx.core.graphics.ColorUtils
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Dieu kien ngoai troi de chon hieu ung va anh sang cho tranh. */
-internal data class Sky(val effect: Effect, val heavy: Boolean, val light: Light) {
-    enum class Effect { NONE, SUN, STARS, RAIN, STORM, FOG, SNOW }
-    enum class Light { DAY, WARM, GREY, NIGHT }
-
-    companion object {
-        fun of(code: Int, isDay: Boolean, hour: Int) = Sky(
-            when (code) {
-                in 95..99 -> Effect.STORM
-                in 51..67, in 80..82 -> Effect.RAIN
-                in 71..77, 85, 86 -> Effect.SNOW
-                45, 48 -> Effect.FOG
-                0, 1, 2 -> if (isDay) Effect.SUN else Effect.STARS
-                else -> Effect.NONE
-            },
-            code == 65 || code == 67 || code == 82 || code >= 95,
-            when {
-                !isDay -> Light.NIGHT
-                code in 0..2 -> if (hour < 7 || hour >= 16) Light.WARM else Light.DAY
-                else -> Light.GREY
-            }
-        )
-    }
-}
-
 /**
  * Tranh o dau trang va mua, nang, suong chay tren do. Kieu cu da co hinh nen kin man hinh thi [skin] la null
- * va o day chi ve hieu ung. Vi tri moi hat tinh thang tu thoi gian nen khong phai luu trang thai.
+ * va o day chi ve hieu ung. Android 13+ ve bang [SkyShader]; may cu hon hoac yeu dung cac net ve don gian o duoi.
+ * Vi tri moi hat tinh thang tu thoi gian nen khong phai luu trang thai.
  */
 class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private val density = resources.displayMetrics.density
@@ -73,12 +51,23 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private val clip = Path()
     private val area = RectF()
 
-    internal fun show(skin: Skin?, bitmap: Bitmap?, anchor: Float, relight: Boolean, sky: Sky?) {
-        if (skin === this.skin && bitmap === this.bitmap && sky == this.sky) return
+    /** Canh sau lop kinh khi [skin] la null: hinh nen dang hien cua ca man hinh. */
+    private var behind: Bitmap? = null
+    private val behindPlace = Matrix()
+    private val location = IntArray(2)
+    private var tint = PLAIN
+    private val glass: SkyShader? by lazy(LazyThreadSafetyMode.NONE) {
+        if (Build.VERSION.SDK_INT >= 33 && !Glass.weak(context)) SkyShader(density) else null
+    }
+
+    internal fun show(skin: Skin?, bitmap: Bitmap?, anchor: Float, relight: Boolean, sky: Sky?, behind: Bitmap? = null) {
+        if (skin === this.skin && bitmap === this.bitmap && sky == this.sky && behind === this.behind) return
         this.skin = skin
         this.bitmap = bitmap
         this.anchor = anchor
         this.sky = sky
+        this.behind = behind
+        tint = (if (relight) sky?.light?.let(TINTS::get) else null) ?: PLAIN
         picture.colorFilter = if (relight) sky?.light?.let(::filter) else null
         prepare()
         invalidate()
@@ -133,19 +122,9 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     /** Doi anh sang tranh theo gio va troi: dem xanh lai, chieu am len, troi am u thi bot mau. */
     private fun filter(light: Sky.Light): ColorMatrixColorFilter? {
-        val matrix = ColorMatrix()
-        when (light) {
-            Sky.Light.DAY -> return null
-            Sky.Light.WARM -> matrix.setScale(1.04f, 0.95f, 0.82f, 1f)
-            Sky.Light.GREY -> {
-                matrix.setSaturation(0.72f)
-                matrix.postConcat(ColorMatrix().apply { setScale(0.88f, 0.92f, 0.97f, 1f) })
-            }
-            Sky.Light.NIGHT -> {
-                matrix.setSaturation(0.62f)
-                matrix.postConcat(ColorMatrix().apply { setScale(0.36f, 0.43f, 0.64f, 1f) })
-            }
-        }
+        val (saturation, red, green, blue) = (TINTS[light] ?: return null).toList()
+        val matrix = ColorMatrix().apply { setSaturation(saturation) }
+        matrix.postConcat(ColorMatrix().apply { setScale(red, green, blue, 1f) })
         return ColorMatrixColorFilter(matrix)
     }
 
@@ -165,7 +144,33 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
             canvas.drawPath(clip, stroke)
         }
         // 30 khung hinh moi giay la du muot cho mua va suong ma do ton pin
-        if (moving && isShown && ValueAnimator.areAnimatorsEnabled() && !Glass.weak(context)) postInvalidateDelayed(33)
+        removeCallbacks(next)
+        if (moving && isShown && ValueAnimator.areAnimatorsEnabled() && !Glass.weak(context)) {
+            watch()
+            postDelayed(next, 33)
+        }
+    }
+
+    /** Lop nuoc tren mep khung ve cung nhip voi tranh, khong thi man hinh phai ve gap doi so lan. */
+    var companion: View? = null
+
+    private val next = Runnable {
+        invalidate()
+        companion?.takeIf { it.visibility == VISIBLE }?.invalidate()
+    }
+
+    private var lastDraw = 0L
+    private var late = 0
+    private var tooSlow = false
+
+    /** GPU cua may khong theo kip thi doi han sang net ve don gian trong lan mo nay. */
+    private fun watch() {
+        val now = SystemClock.uptimeMillis()
+        val gap = now - lastDraw
+        lastDraw = now
+        // Khoang nghi dai la do doi tab hay tat man hinh, khong tinh
+        late = if (gap in 66..400) late + 1 else maxOf(0, late - 1)
+        if (late > 60) tooSlow = true
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
@@ -173,22 +178,31 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         if (visibility == VISIBLE) invalidate()
     }
 
-    private fun noise(index: Int, salt: Int): Float {
-        val value = sin(index * 12.9898 + salt * 78.233) * 43758.5453
-        return (value - Math.floor(value)).toFloat()
-    }
+    private fun noise(index: Int, salt: Int) = Sky.noise(index, salt)
 
     /** Tra ve true neu hieu ung con phai chay tiep. */
     private fun effect(canvas: Canvas): Boolean {
         val sky = sky ?: return false
         val time = (SystemClock.uptimeMillis() % 3_600_000) / 1000f
+        // Ve vao bitmap (khong co GPU) thi shader khong chay duoc
+        if (Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated && !tooSlow) glass?.let {
+            if (sky.effect == Sky.Effect.NONE && !sky.wet && sky.gale == 0f) return false
+            place(it)
+            it.draw(canvas, area, sky, time, skin == null, tint)
+            return true
+        }
         val w = area.width()
         val h = area.height()
         fun cycle(value: Float) = value - Math.floor(value.toDouble()).toFloat()
         // Mo dan o mep tren va duoi de hat khong hien ra hay bien mat dot ngot
         fun fade(y: Float) = minOf(1f, y * 7, (1 - y) * 7).coerceAtLeast(0f)
         when (sky.effect) {
-            Sky.Effect.NONE -> return false
+            Sky.Effect.NONE, Sky.Effect.CLOUDS -> return false
+            Sky.Effect.RAINBOW -> {
+                if (skin == null) rainbow(canvas, w * 0.3f, h * 0.62f, w)
+                else rainbow(canvas, w * 0.42f, h * 1.18f, minOf(w * 0.66f, h))
+                return false
+            }
             Sky.Effect.SUN -> {
                 glow.alpha = (205 + 50 * sin(time * 0.7f)).toInt()
                 canvas.drawRect(area, glow)
@@ -241,7 +255,43 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         return true
     }
 
+    /** Dat canh phia sau kinh trung khop voi hinh dang thay. */
+    @RequiresApi(33)
+    private fun place(glass: SkyShader) {
+        val art = bitmap
+        if (skin != null && art != null) {
+            behindPlace.set(place)
+            behindPlace.postTranslate(-area.left, -area.top)
+            glass.behind(art, behindPlace)
+            return
+        }
+        val image = behind ?: return
+        getLocationInWindow(location)
+        Wallpaper.cover(image, rootView.width.toFloat(), rootView.height.toFloat(), behindPlace)
+        // Dang truot tab thi giu nguyen, khoi phai dung lai anh tung khung hinh
+        behindPlace.postTranslate(0f, -location[1].toFloat())
+        glass.behind(image, behindPlace)
+    }
+
+    private fun rainbow(canvas: Canvas, x: Float, y: Float, radius: Float) {
+        val colors = intArrayOf(0x008A5CFF, 0x408A5CFF, 0x503D8BFF, 0x5046C96B, 0x58FFE04A, 0x58FF9A3C, 0x50FF4B4B, 0x00FF4B4B)
+        val stops = FloatArray(colors.size) { 0.90f + 0.10f * it / (colors.size - 1) }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = RadialGradient(area.left + x, area.top + y, radius, colors, stops, Shader.TileMode.CLAMP)
+        canvas.save()
+        canvas.clipRect(area)
+        canvas.drawCircle(area.left + x, area.top + y, radius, paint)
+        canvas.restore()
+    }
+
     private companion object {
+        /** Do bao hoa, roi he so do, xanh la, xanh duong. */
+        val PLAIN = floatArrayOf(1f, 1f, 1f, 1f)
+        val TINTS = mapOf(
+            Sky.Light.WARM to floatArrayOf(1f, 1.04f, 0.95f, 0.82f),
+            Sky.Light.GREY to floatArrayOf(0.72f, 0.88f, 0.92f, 0.97f),
+            Sky.Light.NIGHT to floatArrayOf(0.62f, 0.36f, 0.43f, 0.64f),
+        )
         val MIST = Paint().apply {
             shader = RadialGradient(0f, 0f, 100f, intArrayOf(0x73F2F6F8, 0x3DF2F6F8, 0x00F2F6F8), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         }

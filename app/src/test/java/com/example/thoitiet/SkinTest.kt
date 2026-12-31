@@ -63,9 +63,66 @@ class SkinTest {
 
     @Test
     fun anhSangVaHieuUng() {
-        assertEquals(Sky(Sky.Effect.STARS, false, Sky.Light.NIGHT), Sky.of(1, false, 21))
-        assertEquals(Sky(Sky.Effect.SUN, false, Sky.Light.WARM), Sky.of(0, true, 17))
-        assertEquals(Sky(Sky.Effect.RAIN, true, Sky.Light.GREY), Sky.of(65, true, 10))
+        fun check(effect: Sky.Effect, heavy: Boolean, light: Sky.Light, sky: Sky) {
+            assertEquals(effect, sky.effect)
+            assertEquals(heavy, sky.heavy)
+            assertEquals(light, sky.light)
+        }
+        check(Sky.Effect.STARS, false, Sky.Light.NIGHT, Sky.of(1, false, 21))
+        check(Sky.Effect.SUN, false, Sky.Light.WARM, Sky.of(0, true, 17))
+        check(Sky.Effect.RAIN, true, Sky.Light.GREY, Sky.of(65, true, 10))
+        check(Sky.Effect.CLOUDS, false, Sky.Light.GREY, Sky.of(3, true, 10))
         assertEquals(Sky.Effect.STORM, Sky.of(95, true, 10).effect)
+        // Mua cang to thi suc mua cang lon, troi khong mua thi bang 0
+        val rain = listOf(51, 53, 61, 63, 65).map { Sky.of(it, true, 10).rain }
+        assertEquals(rain.sorted().distinct(), rain)
+        for (code in listOf(0, 1, 2, 3, 45, 48, 71, 75, 86)) assertEquals(0f, Sky.of(code, true, 10).rain)
+        for (code in listOf(51, 56, 61, 67, 80, 82, 95, 99)) assertTrue(Sky.isWet(code) && Sky.of(code, true, 10).rain > 0)
+    }
+
+    @Test
+    fun cauVong() {
+        fun effect(code: Int, isDay: Boolean, wet: Boolean, low: Boolean) = Sky.of(code, isDay, 16, 0, wet, low).effect
+        assertEquals(Sky.Effect.RAINBOW, effect(1, true, true, true))
+        // Phai vua tanh mua, troi co nang va mat troi con thap
+        assertEquals(Sky.Effect.SUN, effect(1, true, false, true))
+        assertEquals(Sky.Effect.SUN, effect(1, true, true, false))
+        assertEquals(Sky.Effect.CLOUDS, effect(3, true, true, true))
+        assertEquals(Sky.Effect.STARS, effect(1, false, true, true))
+        assertEquals(Sky.Effect.RAIN, effect(61, true, true, true))
+        assertTrue(Sky.lowSun("6:5", "05:40", "18:20") && Sky.lowSun("16:30", "05:40", "18:20"))
+        assertTrue(!Sky.lowSun("12:00", "05:40", "18:20") && !Sky.lowSun("19:00", "05:40", "18:20"))
+        assertTrue(!Sky.lowSun("7:00", "--:--", "--:--"))
+    }
+
+    @Test
+    fun trangTheoNgayAm() {
+        // Ram: moc luc chap toi, len dinh nua dem, lan luc sang
+        assertTrue(Sky.moon(15, 19)!!.path < 0.2f)
+        assertEquals(0.5f, Sky.moon(15, 23)!!.path, 0.06f)
+        assertTrue(Sky.moon(15, 12) == null)
+        // Dau thang chi thay luc chap toi, cuoi thang chi thay luc gan sang
+        assertTrue(Sky.moon(4, 19) != null && Sky.moon(4, 23) == null)
+        assertTrue(Sky.moon(26, 20) == null && Sky.moon(26, 4) != null)
+        assertEquals(1f, Sky.lit(Sky.moon(15, 21)!!.phase), 0.02f)
+        assertTrue(Sky.lit(0.02f) < 0.02f)
+        assertEquals(0.5f, Sky.lit(0.25f), 0.01f)
+    }
+
+    @Test
+    fun gioBao() {
+        assertEquals(0f, Sky.of(65, true, 10, wind = 38).gale)
+        assertEquals(1f, Sky.of(65, true, 10, wind = 110).gale)
+        assertTrue(Sky.of(65, true, 10, wind = 62).gale in 0.3f..0.6f)
+        assertEquals(30, Sky.wind(30, 0))
+        assertEquals(80, Sky.wind(50, 120))
+    }
+
+    @Test
+    fun setKhongNhapNhayLienTuc() {
+        val flashes = (0 until 36000).map { Sky.lightning(it / 10f)?.flash ?: 0f }
+        assertTrue(flashes.all { it in 0f..1f })
+        val bright = flashes.count { it > 0.25f } / 36000f
+        assertTrue("$bright", bright in 0.01f..0.08f)
     }
 }

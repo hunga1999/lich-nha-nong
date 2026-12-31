@@ -38,6 +38,10 @@ data class Weather(
     val air: AirQuality? = null,
     /** So do da cu: nhiet do, troi mua nang... lay theo du bao da luu cho gio hien tai. */
     val isForecast: Boolean = false,
+    /** Troi dang tanh nhung mot hai gio vua roi co mua. */
+    val justRained: Boolean = false,
+    /** Gio giat km/h luc do; 0 neu du lieu cu khong co hoac so do da cu. */
+    val gust: Int = 0,
 ) {
     /** Du bao da luu khong con ngay gio nao tu hien tai tro di. */
     val expired: Boolean get() = days.isEmpty() || hours.isEmpty()
@@ -263,7 +267,7 @@ class WeatherRepository(private val context: Context) {
 
     private fun forecastUrl(lat: Double, lon: Double) = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m" +
+            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_gusts_10m" +
             "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
             ",relative_humidity_2m,apparent_temperature,wind_speed_10m" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
@@ -369,6 +373,8 @@ class WeatherRepository(private val context: Context) {
             // Cache ban cu chua co do am, gio theo gio: dung so do luc tai
             return if (value.isNaN()) current.getDouble(name) else value
         }
+        val code = hourNow?.code ?: current.getInt("weather_code")
+        val before = if (first < 0) emptyList() else allHours.subList(maxOf(0, first - 2), first + 1)
         return Weather(
             place = place,
             updatedAt = updatedAt,
@@ -376,11 +382,13 @@ class WeatherRepository(private val context: Context) {
             feels = reading("apparent_temperature").roundToInt(),
             humidity = reading("relative_humidity_2m").roundToInt(),
             wind = reading("wind_speed_10m").roundToInt(),
-            code = hourNow?.code ?: current.getInt("weather_code"),
+            code = code,
             isDay = hourNow?.isDay ?: (current.getInt("is_day") == 1),
             hours = hours,
             days = days,
             isForecast = forecast,
+            gust = if (forecast) 0 else current.optDouble("wind_gusts_10m", 0.0).let { if (it.isNaN()) 0 else it.roundToInt() },
+            justRained = !Sky.isWet(code) && before.any { Sky.isWet(it.second.code) },
         )
     }
 

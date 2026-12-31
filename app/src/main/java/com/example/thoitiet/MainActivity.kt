@@ -61,6 +61,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.WindowInsetsControllerCompat
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -985,11 +986,20 @@ class MainActivity : ComponentActivity() {
     private fun showArt(weather: Weather?) {
         val code = weather?.code ?: 0
         val isDay = weather?.isDay ?: (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 6..17)
-        val sky = Sky.of(code, isDay, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
-        val effect = if (weather == null || weather.expired) sky.copy(effect = Sky.Effect.NONE) else sky
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val today = weather?.days?.firstOrNull()
+        val sky = Sky.of(
+            code, isDay, hour, Sky.wind(weather?.wind ?: 0, weather?.gust ?: 0), weather?.justRained == true,
+            lowSun = today != null && Sky.lowSun("$hour:${Calendar.getInstance().get(Calendar.MINUTE)}", today.sunrise, today.sunset),
+            // Hinh nen dem thuong da co trang san
+            lunarDay = if (skin == null && Glass.picture == null) LunarCalendar.today().day else 0
+        )
+        val effect = if (weather == null || weather.expired) Sky(Sky.Effect.NONE, false, sky.light) else sky
         val skin = skin
         if (skin == null) {
-            findViewById<ArtView>(R.id.weatherArt).show(null, null, 0f, false, effect)
+            findViewById<ArtView>(R.id.weatherArt).show(null, null, 0f, false, effect, Glass.picture?.sharp ?: plainBackground(code, isDay))
+            findViewById<ArtView>(R.id.weatherArt).companion = findViewById(R.id.weatherRim)
+            findViewById<RimView>(R.id.weatherRim).show(effect, cards(findViewById(R.id.weatherPage)))
             return
         }
         val art = Wallpaper.art(this, Wallpaper.artKey(this, code, isDay))
@@ -999,6 +1009,22 @@ class MainActivity : ComponentActivity() {
         findViewById<ArtView>(R.id.calendarArt).show(skin, art.bitmap, art.anchor, art.relight, sky.copy(effect = Sky.Effect.NONE))
         artIsBright = art.topLight > 0.35f && !(art.relight && sky.light == Sky.Light.NIGHT)
         updateStatusStrip()
+    }
+
+    private var plain: Pair<Int, Bitmap>? = null
+
+    /** Nen mau theo thoi tiet duoi dang anh nho, de giot nuoc tren kinh be cong duoc. */
+    private fun plainBackground(code: Int, isDay: Boolean): Bitmap {
+        val id = WeatherCodes.background(code, isDay, repository.style)
+        plain?.let { if (it.first == id) return it.second }
+        return (Glass.sample(this, code, isDay, repository.style) ?: getDrawable(id)!!.toBitmap(108, 234)).also { plain = id to it }
+    }
+
+    /** Cac khung thong tin trong [view], de nuoc mua dong o mep khung. */
+    private fun cards(view: View): List<View> = when {
+        view.tag == "card" || view.tag == "bare" || view.tag == "tip" -> listOf(view)
+        view is ViewGroup -> (0 until view.childCount).flatMap { cards(view.getChildAt(it)) }
+        else -> emptyList()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -1474,9 +1500,10 @@ class MainActivity : ComponentActivity() {
         arrangeHeader()
         val weather = shownWeather()
         showState(weather)
+        // Nen phai doi truoc vi hieu ung lay canh tu nen
+        if (weather != null) Glass.backdrop(findViewById(R.id.root), weather.code, weather.isDay, repository.style)
         showArt(weather)
         if (weather == null) return
-        Glass.backdrop(findViewById(R.id.root), weather.code, weather.isDay, repository.style)
         findViewById<TextView>(R.id.place).text = "${weather.place} ▾"
         findViewById<ImageView>(R.id.icon).apply {
             setImageResource(WeatherCodes.icon(weather.code, weather.isDay, skin?.light == true))

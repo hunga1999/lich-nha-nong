@@ -6,9 +6,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.ColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -47,6 +49,29 @@ object Glass {
             val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
             (manager.isLowRamDevice || memory.totalMem <= 3L shl 30).also { lowMemory = it }
         }
+    }
+
+    /** Nen khoi mau cua kieu kinh duoi dang anh nho, de giot nuoc tren kinh be cong duoc; null neu khong dung nen do. */
+    fun sample(context: Context, code: Int, isDay: Boolean, style: UiStyle): Bitmap? {
+        if (!liquid(context) || style == UiStyle.NORMAL || style.skin != null) return null
+        val colors = palette(code, isDay)
+        val image = Bitmap.createBitmap(108, 234, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(image)
+        val paint = Paint()
+        paint.shader = LinearGradient(0f, 0f, 0f, 234f, colors.copyOf(3), null, Shader.TileMode.CLAMP)
+        canvas.drawPaint(paint)
+        // Cung vi tri voi cac khoi mau trong shader
+        floatArrayOf(0.92f, 0.13f, 0.34f, 0.02f, 0.44f, 0.30f, 0.86f, 0.68f, 0.26f, 0.24f, 0.90f, 0.22f).toList().chunked(3)
+            .forEachIndexed { index, (x, y, r) ->
+                val color = colors[3 + index] and 0xFFFFFF
+                val radius = r * 108 * 1.3f
+                paint.shader = RadialGradient(
+                    x * 108, y * 234, radius, intArrayOf(0x8C000000.toInt() or color, 0x7A000000 or color, color),
+                    floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP
+                )
+                canvas.drawPaint(paint)
+            }
+        return image
     }
 
     /** Nen man hinh. */

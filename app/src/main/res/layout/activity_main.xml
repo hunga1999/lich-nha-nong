@@ -95,6 +95,8 @@
             android:textColor="#FFFFFF" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:visibility="gone" />
 </LinearLayout>
 </LinearLayout>
+<!-- Nuoc mua tren mep cac khung -->
+<com.example.thoitiet.RimView android:id="@+id/weatherRim" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:visibility="gone" />
 </FrameLayout>
 </ScrollView>
 

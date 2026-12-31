@@ -55,6 +55,13 @@ Test là JUnit 4 chạy trên JVM, không có Robolectric, nên chỉ thử đư
 
 - Ngày cần nhớ mặc định có ô nền đặc, màu lấy từ `Palette.eventFrom` theo ảnh đang hiện; người dùng chọn màu khác thì theo `rememberFill`.
 
+**Hiệu ứng trời** (tab thời tiết). `Sky` là phần tính toán thuần: chọn hiệu ứng theo mã trời, sức mưa, sức gió, pha trăng, lúc sét đánh.
+- `ArtView` có hai đường vẽ: `SkyShader` (AGSL, Android 13+ và máy hơn 3 GB RAM) và nét vẽ Canvas đơn giản cho máy còn lại. GPU không theo kịp thì `ArtView` tự đổi sang đường đơn giản. Sửa hiệu ứng phải xem cả hai đường.
+- Thứ tự `Sky.Effect` là số hiệu ứng (`kind`) trong shader, không được đảo.
+- `RimView` vẽ nước trên mép các khung của ba kiểu không có `Skin`; nó không tự hẹn giờ mà vẽ theo nhịp của `ArtView`.
+- Open-Meteo không có mã bão nên bão suy từ sức gió (`Sky.gale`). Cầu vồng chỉ hiện khi vừa tạnh mưa (`Weather.justRained`), có nắng và mặt trời còn thấp.
+- Trăng chỉ vẽ khi nền là màu trơn, vì tranh đêm thường đã có trăng.
+
 **Lời nhắc.** `Advice.today` chọn câu theo dự báo và theo buổi (`NiceDays.slot`: sáng, trưa, chiều, tối). Số cao nhất, thấp nhất là của cả ngày, nên câu nóng, lạnh sau buổi sáng còn phải xét nhiệt độ hiện tại.
 
 **Âm lịch.** `LunarCalendar` dùng thuật toán của Hồ Ngọc Đức ở múi giờ UTC+7, nên có năm cố ý khác lịch Trung Quốc. `LunarRules` giữ các trường hợp đặc biệt của ngày cần nhớ: tháng nhuận không bao giờ khớp, ngày 30 lùi về 29 ở tháng thiếu, và 29/2 lùi về 28/2.
