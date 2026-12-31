@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ban nen giay cua widget_cell.xml: cung id, khac mau chu va khong co bong. Sua ben kia thi sua ca o day -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cellRoot"
+    android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+
+    <LinearLayout android:id="@+id/cellCircle" android:layout_width="38dp" android:layout_height="38dp"
+        android:layout_gravity="center" android:gravity="center" android:orientation="vertical">
+        <TextView android:id="@+id/cellSolar" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:includeFontPadding="false" android:textColor="#2B2320" android:textSize="14sp" android:fontFamily="sans-serif-medium" />
+        <TextView android:id="@+id/cellLunar" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:includeFontPadding="false" android:textColor="#6B5E53" android:textSize="9sp" />
+    </LinearLayout>
+</FrameLayout>

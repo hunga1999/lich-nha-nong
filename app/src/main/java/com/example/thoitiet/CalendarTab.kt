@@ -36,6 +36,8 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
     private var month = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
     private var selected = Calendar.getInstance()
     private val store = LunarEventStore(root.context)
+    private val skin = Wallpaper.skin(root.context)
+    private val density = root.resources.displayMetrics.density
     private val cells by lazy { buildGrid() }
 
     /** Mot o cua luoi lich, tao mot lan roi chi thay noi dung. [date] null la o trong. */
@@ -49,7 +51,6 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
     init {
         root.findViewById<View>(R.id.showEvents).setOnClickListener { showEvents() }
         root.findViewById<View>(R.id.monthTitle).setOnClickListener { pickMonth() }
-        root.findViewById<View>(R.id.addEvent).setOnClickListener { addEvent() }
         root.findViewById<View>(R.id.addForDay).setOnClickListener { addEvent() }
         root.findViewById<View>(R.id.prevMonth).setOnClickListener { move(-1) }
         root.findViewById<View>(R.id.nextMonth).setOnClickListener { move(1) }
@@ -85,7 +86,6 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
         }.readable()
         val day = picker("Ngày", 31)
         val month = picker("Tháng", 12)
-        val density = context.resources.displayMetrics.density
         fun choice(label: String) = TextView(context).apply {
             text = label
             textSize = 14f
@@ -349,7 +349,7 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
                 view.setOnClickListener {
                     selected = cell.date ?: return@setOnClickListener
                     render()
-                    Motion.enter(root.findViewById(R.id.dateDetail), fromY = 8f)
+                    Motion.enter(root.findViewById(R.id.dayCard), fromY = 8f)
                 }
                 // Giu vao mot ngay de tao nhac luon cho ngay do
                 view.setOnLongClickListener {
@@ -368,13 +368,12 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
     private fun clear(cell: Cell) {
         cell.date = null
         cell.view.background = null
-        cell.view.backgroundTintList = null
         cell.view.isSelected = false
         cell.solar.text = ""
         cell.solar.setTypeface(cell.solarFace, Typeface.NORMAL)
         cell.lunar.text = ""
         cell.lunar.setTypeface(cell.lunarFace, Typeface.NORMAL)
-        cell.lunar.setTextColor(cell.lunarColors)
+        cell.lunar.setTextColor(skin?.dim ?: cell.lunarColors.defaultColor)
     }
 
     fun render() {
@@ -397,9 +396,8 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             label.setTag(R.id.originalColor, Wallpaper.KEEP_COLOR)
             label.setTextColor(if (column >= 5) weekend else weekday)
         }
-        root.findViewById<TextView>(R.id.monthTitle).setTextColor(accent)
-        root.findViewById<TextView>(R.id.dateDetail).setTextColor(accent)
-        root.findViewById<TextView>(R.id.monthHolidays).setTextColor(accent)
+        listOf(R.id.monthTitle, R.id.dateTitle, R.id.dateDetail, R.id.monthHolidays)
+            .forEach { root.findViewById<TextView>(it).setTextColor(accent) }
         val today = formatter.format(Calendar.getInstance().time)
         val chosen = formatter.format(selected.time)
         // Tuan bat dau tu Thu Hai
@@ -441,30 +439,28 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
             solarText.text = "$day"
             // Mung 1 ghi ca thang; mung 1 va ram to vang
             lunarText.text = if (lunar.day == 1) "1/${lunar.month}" else "${lunar.day}"
-            if (special) lunarText.setTextColor(GOLD)
+            if (special) lunarText.setTextColor(Wallpaper.goldColor(root.context))
             solarText.setTextColor(if (index % 7 >= 5) weekend else weekday) // T7, CN
-            if (isToday) cell.view.setBackgroundResource(R.drawable.ring_today)
-            if (isChosen && chosen != today) cell.view.setBackgroundResource(R.drawable.bg_selected)
+            when {
+                isToday -> cell.view.background = mark(todayColor ?: TODAY)
+                isChosen -> cell.view.background = mark((accent and 0xFFFFFF) or 0x26000000, accent)
+                // Kieu nen dac co cho de to nhe ngay le ma khong roi
+                holidays.isNotEmpty() && skin != null -> cell.view.background = mark(skin.selected)
+            }
             holidays.firstOrNull()?.let {
                 solarText.setTextColor(if (it.dayOff) holidayColor else festivalColor)
             }
-            if (special) lunarText.setTypeface(null, Typeface.BOLD)
+            if (special) lunarText.setTypeface(cell.lunarFace, Typeface.BOLD)
             // Ngay can nho: vien cam manh va cham cam
             if (marked) {
-                if (!isToday && !isChosen) cell.view.setBackgroundResource(R.drawable.ring_event)
+                if (!isToday && !isChosen) cell.view.background = mark(Color.TRANSPARENT, Wallpaper.eventColor(root.context))
                 lunarText.append(SpannableString(" ●").apply {
-                    setSpan(ForegroundColorSpan(EVENT), 0, this.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(ForegroundColorSpan(Wallpaper.eventColor(root.context)), 0, this.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 })
             }
             val fill = if (isToday) null else Wallpaper.dayFill(root.context, marked, holidays.firstOrNull())
             if (fill != null) {
-                val density = root.resources.displayMetrics.density
-                cell.view.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(fill)
-                    // Ngay dang chon them vien trang
-                    if (isChosen) setStroke((2 * density).toInt(), Color.WHITE)
-                }
+                cell.view.background = mark(fill, if (isChosen) accent else 0) // ngay dang chon them vien
                 val ink = Wallpaper.onFill(fill)
                 solarText.setTextColor(ink)
                 lunarText.setTextColor(ink)
@@ -477,13 +473,10 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
                 }
             }
             if (isToday) {
-                // Chua chon mau thi giu vong xanh mac dinh
-                if (todayColor != null) cell.view.backgroundTintList = ColorStateList.valueOf(todayColor)
-                val light = todayColor != null && Color.luminance(todayColor) >= 0.35f
-                val onToday = if (light) Color.parseColor("#1F2440") else Color.WHITE
+                val onToday = skin?.accent?.takeIf { it == todayColor }?.let { skin.onAccent } ?: Wallpaper.onFill(todayColor ?: TODAY)
                 solarText.setTextColor(onToday)
                 lunarText.setTextColor(onToday)
-                solarText.setTypeface(null, Typeface.BOLD)
+                solarText.setTypeface(cell.solarFace, Typeface.BOLD)
             }
             // Trinh doc man hinh doc ca o thanh mot cau; ngay dang chon duoc bao qua isSelected
             cell.view.isSelected = isChosen
@@ -511,19 +504,36 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
     }
 
     /** Dong dau dam lam tieu de, phan con lai chu thuong. */
-    private fun headed(title: String, body: String, scale: Float, color: Int? = null) =
+    private fun headed(title: String, body: String, scale: Float) =
         SpannableStringBuilder("$title\n$body").apply {
-            val spans = listOfNotNull(StyleSpan(Typeface.BOLD), RelativeSizeSpan(scale), color?.let(::ForegroundColorSpan))
+            val spans = listOf(StyleSpan(Typeface.BOLD), RelativeSizeSpan(scale))
             spans.forEach { setSpan(it, 0, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         }
+
+    /** O danh dau mot ngay: vuong bo tron, to mau [fill] va vien [edge] neu co. */
+    private fun mark(fill: Int, edge: Int = 0) = GradientDrawable().apply {
+        cornerRadius = 14 * density
+        setColor(fill)
+        if (edge != 0) setStroke((1.5f * density).toInt().coerceAtLeast(1), edge)
+    }
 
     private fun renderDetail(events: List<LunarEvent>, formatter: SimpleDateFormat) {
         val day = selected.get(Calendar.DAY_OF_MONTH)
         val month = selected.get(Calendar.MONTH) + 1
         val year = selected.get(Calendar.YEAR)
         val lunar = LunarCalendar.convert(day, month, year)
-        val title = SimpleDateFormat("EEEE, dd/MM/yyyy", Locale("vi", "VN")).format(selected.time)
-        val lines = mutableListOf("${lunar.full} · Ngày ${LunarCalendar.dayName(day, month, year)}")
+        fun text(id: Int, value: CharSequence) {
+            root.findViewById<TextView>(id).text = value
+        }
+        val weekday = WEEKDAYS[selected.get(Calendar.DAY_OF_WEEK) - 1]
+        text(R.id.bigDay, "$day")
+        text(R.id.bigWeekday, weekday)
+        text(R.id.bigMonth, "Tháng $month, $year")
+        text(R.id.bigLunar, "${lunar.day}")
+        text(R.id.bigLunarMonth, "tháng ${lunar.month}${if (lunar.leap) " nhuận" else ""}\nâm lịch")
+        text(R.id.dateTitle, "$weekday, $day/$month · Ngày ${LunarCalendar.dayName(day, month, year)}")
+
+        val lines = mutableListOf(lunar.full)
         Holidays.names(selected)?.let { lines += "🎉 $it" }
         events.filter { LunarRules.matches(selected, it) }.forEach { lines += "⭕ ${it.title}" }
         // Ngay nam trong du bao thi kem thoi tiet
@@ -531,14 +541,46 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
         repository.cached()?.days?.firstOrNull { it.date == key }?.let {
             lines += "Thời tiết: ${WeatherCodes.text(it.code)}, ${it.min}° / ${it.max}°, mưa ${it.rain}%"
         }
-        val hours = LunarCalendar.luckyHours(day, month, year).chunked(3).joinToString("\n") { it.joinToString("  ·  ") }
-        root.findViewById<TextView>(R.id.dateDetail).text =
-            headed(title.replaceFirstChar { it.uppercase() }, lines.joinToString("\n"), 1.25f)
-                .append("\n").append(headed("Giờ hoàng đạo", hours, 1f, GOLD))
-        root.findViewById<TextView>(R.id.addForDay).text = "+ Tạo nhắc cho ngày $day/$month"
+        text(R.id.dateDetail, lines.joinToString("\n"))
+        renderLucky(LunarCalendar.luckyHours(day, month, year))
+        text(R.id.addForDay, "Tạo nhắc ngày $day/$month")
+    }
+
+    /** Sau khung gio tot, hai hang ba o; moi chuoi co dang "Tý 23-1h". */
+    private fun renderLucky(hours: List<String>) {
+        val context = root.context
+        val box = root.findViewById<LinearLayout>(R.id.luckyHours)
+        box.removeAllViews()
+        val gap = (6 * density).toInt()
+        hours.chunked(3).forEachIndexed { index, three ->
+            val row = LinearLayout(context)
+            three.forEachIndexed { column, hour ->
+                val chip = TextView(context).apply {
+                    text = SpannableStringBuilder(hour).apply {
+                        setSpan(StyleSpan(Typeface.BOLD), 0, hour.indexOf(' ').coerceAtLeast(0), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                    textSize = 14f
+                    setTextColor(Color.WHITE)
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(gap / 2, gap, gap / 2, gap)
+                    background = GradientDrawable().apply {
+                        cornerRadius = 10 * density
+                        setColor(skin?.selected ?: 0x1FFFFFFF)
+                    }
+                }
+                row.addView(chip, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    if (column > 0) marginStart = gap
+                })
+            }
+            box.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                if (index > 0) topMargin = gap
+            })
+        }
     }
 
     companion object {
+        /** Mau hom nay khi khong co mau nao khac duoc chon. */
+        val TODAY = Color.parseColor("#3D7BFF")
         val GOLD = Color.parseColor("#FFE082")
         val HOLIDAY = Color.parseColor("#FF8A80")
         val FESTIVAL = Color.parseColor("#80DEEA")

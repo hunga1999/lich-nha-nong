@@ -41,6 +41,16 @@ class HourChartView(context: Context, attrs: AttributeSet?) : View(context, attr
             invalidate()
         }
 
+    /** Kieu nen dac dung mau rieng cua bo mau do. */
+    fun use(skin: Skin?) {
+        if (skin == null) return
+        line.color = skin.warm
+        dot.color = skin.ink
+        bar.color = (skin.rain and 0xFFFFFF) or 0x66000000
+        rainText.color = skin.rain
+        invalidate()
+    }
+
     fun show(values: List<Hour>) {
         hours = values
         contentDescription = if (values.isEmpty()) null else
@@ -80,7 +90,7 @@ class HourChartView(context: Context, attrs: AttributeSet?) : View(context, attr
                 )
             }
         }
-        area.shader = LinearGradient(0f, top, 0f, bottom, 0x55FFE082, 0x00FFE082, Shader.TileMode.CLAMP)
+        area.shader = LinearGradient(0f, top, 0f, bottom, (line.color and 0xFFFFFF) or 0x55000000, line.color and 0xFFFFFF, Shader.TileMode.CLAMP)
         canvas.drawPath(Path(path).apply {
             lineTo(x(hours.lastIndex), bottom)
             lineTo(x(0), bottom)

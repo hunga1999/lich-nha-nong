@@ -1,0 +1,6 @@
+<!-- Sinh tu bieu_tuong.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:translateX="9" android:translateY="8" android:scaleX="1" android:scaleY="1">
+    <path android:pathData="M22,0A24,24 0 1,0 46,30A19,19 0 0,1 22,0z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="6" android:startY="4" android:endX="36" android:endY="46" android:startColor="#FFE0A93A" android:endColor="#FFB67A16" /></aapt:attr></path></group>
+</vector>

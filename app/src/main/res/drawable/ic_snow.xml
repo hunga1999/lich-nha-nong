@@ -1,10 +1,9 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="64dp" android:height="64dp"
-    android:viewportWidth="64" android:viewportHeight="64">
-    <group android:translateY="-7">
-    <path android:fillColor="#ECEFF1" android:pathData="M17,50C10,50 5,45 5,39C5,33 10,29 15,29C17,20 24,15 33,15C42,15 49,21 50,29C55,29 59,34 59,39C59,45 54,50 48,50z" />
-    </group>
-    <path android:fillColor="#FFFFFF" android:pathData="M18,49a3,3 0,1 0,6,0a3,3 0,1 0,-6,0z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M30,57a3,3 0,1 0,6,0a3,3 0,1 0,-6,0z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M42,49a3,3 0,1 0,6,0a3,3 0,1 0,-6,0z" />
+<!-- Sinh tu bieu_tuong.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:scaleX="0.92" android:scaleY="0.92" android:translateX="2" android:translateY="-4">
+    <path android:pathData="M18,50C10.8,50 5,44.6 5,37.8C5,31.4 10,26.3 16.4,25.8C18.6,17.6 25.6,12 34,12C43.4,12 51,18.6 52.2,27.4C57,28.6 60,33 60,38.2C60,44.8 54.8,50 48.4,50z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="20" android:startY="12" android:endX="40" android:endY="50" android:startColor="#FFFFFFFF" android:endColor="#FFC3D3DE" /></aapt:attr></path></group>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M17.4,52a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30.4,58a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M43.4,52a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z" />
 </vector>

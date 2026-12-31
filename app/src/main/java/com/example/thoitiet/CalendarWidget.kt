@@ -95,8 +95,6 @@ class CalendarWidget : AppWidgetProvider() {
         private const val ACTION_NEXT = "com.example.thoitiet.CALENDAR_NEXT"
         private const val ACTION_TODAY = "com.example.thoitiet.CALENDAR_TODAY"
         private val WEEKS = intArrayOf(R.id.week0, R.id.week1, R.id.week2, R.id.week3, R.id.week4, R.id.week5)
-        private val EVENT = Color.parseColor("#FFAB91")
-        private val GOLD = Color.parseColor("#FFE082")
         private val BROWSING = setOf(
             ACTION_DAY, ACTION_PICKER, ACTION_YEAR_PREVIOUS, ACTION_YEAR_NEXT, ACTION_MONTH, ACTION_PREVIOUS, ACTION_NEXT
         )
@@ -131,7 +129,11 @@ class CalendarWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.pickYear, "$year")
             MONTHS.forEachIndexed { index, id ->
                 val viewing = index + 1 == viewedMonth && year == viewedYear
-                views.setInt(id, "setBackgroundResource", if (viewing) R.drawable.bg_month_current else R.drawable.bg_month)
+                views.setInt(id, "setBackgroundResource", when {
+                    Wallpaper.skin(context)?.light == true -> if (viewing) R.drawable.bg_month_current_paper else R.drawable.bg_month_paper
+                    viewing -> R.drawable.bg_month_current
+                    else -> R.drawable.bg_month
+                })
                 views.setOnClickPendingIntent(id, PendingIntent.getBroadcast(
                     context, 0,
                     Intent(context, CalendarWidget::class.java).setAction(ACTION_MONTH)
@@ -174,7 +176,7 @@ class CalendarWidget : AppWidgetProvider() {
             )
 
         /** Can chi va gio hoang dao; hom nay thi to dam khung gio dang (hoac sap) dien ra. */
-        private fun luckyText(shown: Calendar, picked: String?): CharSequence {
+        private fun luckyText(context: Context, shown: Calendar, picked: String?): CharSequence {
             val day = shown.get(Calendar.DAY_OF_MONTH)
             val month = shown.get(Calendar.MONTH) + 1
             val year = shown.get(Calendar.YEAR)
@@ -188,7 +190,7 @@ class CalendarWidget : AppWidgetProvider() {
                 text.append(if (index % 3 == 0) "\n" else "  |  ")
                 val start = text.length
                 text.append(hour)
-                if (index == current) text.style(start, StyleSpan(Typeface.BOLD), ForegroundColorSpan(GOLD))
+                if (index == current) text.style(start, StyleSpan(Typeface.BOLD), ForegroundColorSpan(Wallpaper.goldColor(context)))
             }
             return text
         }
@@ -230,7 +232,8 @@ class CalendarWidget : AppWidgetProvider() {
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
             val compact = isCompact(context, manager, id)
-            val views = RemoteViews(context.packageName, R.layout.widget_calendar)
+            val light = Wallpaper.skin(context)?.light == true
+            val views = RemoteViews(context.packageName, if (light) R.layout.widget_calendar_paper else R.layout.widget_calendar)
             val repository = WeatherRepository(context)
             val weather = repository.cached()
             views.setInt(
@@ -288,7 +291,7 @@ class CalendarWidget : AppWidgetProvider() {
                 if (!used) return@forEachIndexed
                 repeat(7) { column ->
                     val day = rowIndex * 7 + column - blanks + 1
-                    val cell = RemoteViews(context.packageName, R.layout.widget_cell)
+                    val cell = RemoteViews(context.packageName, if (light) R.layout.widget_cell_paper else R.layout.widget_cell)
                     if (day in 1..length) {
                         val date = (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) }
                         val lunar = LunarCalendar.convert(day, number, year)
@@ -309,7 +312,7 @@ class CalendarWidget : AppWidgetProvider() {
                         if (marked) {
                             val start = lunarLabel.length
                             lunarLabel.append(" ●")
-                            lunarLabel.style(start, ForegroundColorSpan(fill?.let { Wallpaper.onFill(it) } ?: EVENT), RelativeSizeSpan(0.8f))
+                            lunarLabel.style(start, ForegroundColorSpan(fill?.let { Wallpaper.onFill(it) } ?: Wallpaper.eventColor(context)), RelativeSizeSpan(0.8f))
                         }
 
                         cell.setOnClickPendingIntent(R.id.cellRoot, dayClick(context, key))
@@ -317,7 +320,7 @@ class CalendarWidget : AppWidgetProvider() {
                         cell.size(R.id.cellLunar, 9f)
                         cell.setTextViewText(R.id.cellSolar, "$day")
                         cell.setTextViewText(R.id.cellLunar, lunarLabel)
-                        if (special) cell.setTextColor(R.id.cellLunar, GOLD)
+                        if (special) cell.setTextColor(R.id.cellLunar, Wallpaper.goldColor(context))
                         cell.setTextColor(R.id.cellSolar, if (column >= 5) weekend else weekday) // T7, CN
                         holiday?.let {
                             cell.setTextColor(
@@ -328,7 +331,7 @@ class CalendarWidget : AppWidgetProvider() {
                         // Hom nay nen xanh dac; ngay dang chon vien trang; ngay can nho vien cam manh
                         val background = when {
                             isToday -> R.drawable.ring_today
-                            key == picked -> R.drawable.ring_selected
+                            key == picked -> if (light) R.drawable.ring_selected_paper else R.drawable.ring_selected
                             marked -> R.drawable.ring_event
                             else -> 0
                         }
@@ -359,7 +362,7 @@ class CalendarWidget : AppWidgetProvider() {
             val prefix = if (picked == null) "Âm lịch" else "$shownDay/$shownMonth · Âm"
             views.setTextViewText(R.id.calendarToday, "$prefix: ${lunarShown.day} tháng ${lunarShown.month}$leap")
 
-            views.setTextViewText(R.id.calendarLucky, luckyText(shown, picked))
+            views.setTextViewText(R.id.calendarLucky, luckyText(context, shown, picked))
             views.setViewVisibility(R.id.calendarLucky, if (compact) View.GONE else View.VISIBLE)
 
             // Hom nay mot khoi dam, sap toi mot khoi nhat hon; xem ngay khac thi chi nhung gi cua ngay do

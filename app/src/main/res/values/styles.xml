@@ -2,6 +2,9 @@
 <resources>
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@drawable/bg_day</item>
+        <item name="choiceFill">#1FFFFFFF</item>
+        <item name="choiceSelected">#47FFFFFF</item>
+        <item name="choiceStroke">#B3FFFFFF</item>
         <item name="android:colorAccent">#FFD54F</item>
         <item name="android:switchStyle">@style/AppSwitch</item>
         <item name="android:alertDialogTheme">@style/AppDialog</item>
@@ -43,5 +46,61 @@
         <item name="android:switchMinWidth">42dp</item>
         <item name="android:switchPadding">12dp</item>
         <item name="android:background">@null</item>
+    </style>
+
+    <!-- Ba kieu nen dac: hop thoai, o nhap va bang chon theo cung bo mau voi Skin.kt -->
+    <style name="AppTheme.Paper" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper_bg</item>
+        <item name="android:colorAccent">@color/paper_accent</item>
+        <item name="android:switchStyle">@style/AppSwitch</item>
+        <item name="android:alertDialogTheme">@style/AppDialog.Paper</item>
+        <item name="android:timePickerDialogTheme">@style/AppDialog.Paper</item>
+        <item name="choiceFill">#EFE6D2</item>
+        <item name="choiceSelected">#E1D3B6</item>
+        <item name="choiceStroke">@color/paper_accent</item>
+    </style>
+
+    <style name="AppDialog.Paper" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowAnimationStyle">@style/AppDialogAnimation</item>
+        <item name="android:colorAccent">@color/paper_accent</item>
+        <item name="android:colorPrimary">@color/paper_bg</item>
+        <item name="android:colorBackgroundFloating">@color/paper_bg</item>
+        <item name="android:textColorPrimary">#2B2320</item>
+        <item name="android:textColorSecondary">#6B5E53</item>
+        <item name="android:buttonBarButtonStyle">@style/AppDialogButton</item>
+        <item name="android:timePickerStyle">@style/AppTimePicker.Paper</item>
+    </style>
+
+    <style name="AppTimePicker.Paper" parent="android:Widget.Material.Light.TimePicker">
+        <item name="android:headerBackground">@color/paper_accent</item>
+        <item name="android:numbersBackgroundColor">#E8DCC2</item>
+    </style>
+
+    <style name="AppTheme.Scene">
+        <item name="android:windowBackground">@color/scene_bg</item>
+        <item name="android:colorAccent">#FFD166</item>
+        <item name="android:alertDialogTheme">@style/AppDialog.Scene</item>
+        <item name="android:timePickerDialogTheme">@style/AppDialog.Scene</item>
+    </style>
+
+    <style name="AppDialog.Scene">
+        <item name="android:colorAccent">#FFD166</item>
+        <item name="android:colorPrimary">#173849</item>
+        <item name="android:colorBackgroundFloating">#173849</item>
+    </style>
+
+    <style name="AppTheme.Lacquer">
+        <item name="android:windowBackground">@color/lacquer_bg</item>
+        <item name="android:colorAccent">#D9A441</item>
+        <item name="android:alertDialogTheme">@style/AppDialog.Lacquer</item>
+        <item name="android:timePickerDialogTheme">@style/AppDialog.Lacquer</item>
+    </style>
+
+    <style name="AppDialog.Lacquer">
+        <item name="android:colorAccent">#D9A441</item>
+        <item name="android:colorPrimary">#2B1511</item>
+        <item name="android:colorBackgroundFloating">#2B1511</item>
+        <item name="android:textColorPrimary">#F6E3B8</item>
+        <item name="android:textColorSecondary">#C4A882</item>
     </style>
 </resources>

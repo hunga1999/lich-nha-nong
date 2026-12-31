@@ -5,7 +5,7 @@
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="20sp" android:id="@+id/detailTitle" android:gravity="center" android:fontFamily="sans-serif-medium" />
         <ImageView android:id="@+id/detailIcon" android:layout_width="96dp" android:layout_height="96dp"
             android:layout_gravity="center" android:layout_marginTop="8dp" android:importantForAccessibility="no" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="40sp" android:id="@+id/detailTemp" android:gravity="center" android:fontFamily="sans-serif-light" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="40sp" android:id="@+id/detailTemp" android:gravity="center" android:fontFamily="sans-serif" android:textStyle="bold" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="16sp" android:id="@+id/detailDesc" android:gravity="center" />
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="14sp" android:id="@+id/detailStats" android:layout_marginTop="14dp" android:padding="14dp" android:lineSpacingExtra="6dp" android:tag="card" />
         <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"

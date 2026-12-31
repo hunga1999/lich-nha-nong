@@ -1,0 +1,15 @@
+<!-- Sinh tu bieu_tuong.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:pathData="M32,21a10,10 0 1,0 20,0a10,10 0 1,0 -20,0z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="32" android:startY="11" android:endX="52" android:endY="31" android:startColor="#FFF5B73C" android:endColor="#FFDD7A14" /></aapt:attr></path>
+    <path android:strokeColor="#FFDD7A14" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M56.4,21.0L61.0,21.0" />
+    <path android:strokeColor="#FFDD7A14" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M52.2,31.2L55.4,34.4" />
+    <path android:strokeColor="#FFDD7A14" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M42.0,35.4L42.0,40.0" />
+    <path android:strokeColor="#FFDD7A14" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M31.8,31.2L28.6,34.4" />
+    <path android:strokeColor="#FFDD7A14" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M27.6,21.0L23.0,21.0" />
+    <path android:strokeColor="#FFDD7A14" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M31.8,10.8L28.6,7.6" />
+    <path android:strokeColor="#FFDD7A14" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M42.0,6.6L42.0,2.0" />
+    <path android:strokeColor="#FFDD7A14" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M52.2,10.8L55.4,7.6" />
+    <group android:scaleX="0.86" android:scaleY="0.86" android:translateX="0" android:translateY="12">
+    <path android:pathData="M18,50C10.8,50 5,44.6 5,37.8C5,31.4 10,26.3 16.4,25.8C18.6,17.6 25.6,12 34,12C43.4,12 51,18.6 52.2,27.4C57,28.6 60,33 60,38.2C60,44.8 54.8,50 48.4,50z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="20" android:startY="12" android:endX="40" android:endY="50" android:startColor="#FFB4C6D0" android:endColor="#FF7F99A8" /></aapt:attr></path></group>
+</vector>

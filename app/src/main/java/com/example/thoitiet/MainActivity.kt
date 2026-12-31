@@ -61,6 +61,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import java.util.Calendar
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import kotlin.math.abs
@@ -70,6 +74,9 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val repository by lazy { WeatherRepository(this) }
+
+    /** Bo mau cua kieu nen dac, null la ba kieu tren nen anh. Doi kieu thi dung lai man hinh nen khong doi giua chung. */
+    private var skin: Skin? = null
 
     private lateinit var calendar: CalendarTab
 
@@ -257,10 +264,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-        )
+        repository.settleStyle()
+        val style = repository.style
+        skin = style.skin
+        setTheme(style.theme)
+        ColorDot.ring = skin?.takeIf { it.light }?.ink ?: Color.WHITE
+        val bars = if (skin?.light == true) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            else SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         // Thu, ngay luon hien tieng Viet du may dang de ngon ngu khac
         Locale.setDefault(Locale("vi", "VN"))
         super.onCreate(savedInstanceState)
@@ -268,9 +279,10 @@ class MainActivity : ComponentActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { view, insets ->
             // Tinh ca tai tho, lo camera (nhat la khi xoay ngang)
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            applyInsets(view, bars)
             insets
         }
+        setUpPages()
         limitWidth()
         shownWallpaper = Wallpaper.effective(this)
         hadLocation = LocationHelper.hasPermission(this)
@@ -353,7 +365,7 @@ class MainActivity : ComponentActivity() {
             val button = TextView(this).apply {
                 text = label
                 textSize = 17f
-                setTextColor(Color.WHITE)
+                setTextColor(skin?.ink ?: Color.WHITE)
                 gravity = Gravity.CENTER
                 minHeight = dp(64)
                 setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -398,8 +410,8 @@ class MainActivity : ComponentActivity() {
     private fun limitWidth() {
         if (resources.configuration.screenWidthDp <= MAX_WIDTH + 32) return
         val width = (MAX_WIDTH * resources.displayMetrics.density).toInt()
-        listOf(R.id.weatherTab, R.id.calendarTab, R.id.settingsTab).forEach {
-            val content = findViewById<ViewGroup>(it).getChildAt(0)
+        listOf(R.id.weatherPage, R.id.calendarPage, R.id.settingsPage).forEach {
+            val content = findViewById<View>(it)
             content.layoutParams = (content.layoutParams as FrameLayout.LayoutParams).apply {
                 this.width = width
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -786,6 +798,7 @@ class MainActivity : ComponentActivity() {
         }
         all.forEachIndexed { i, (button, _) -> button.isSelected = i == index }
         highlightTabs()
+        updateStatusStrip()
         // Lich duoc ve san tu truoc, luc bam chuyen tab khong phai dung lai
     }
 
@@ -814,9 +827,179 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun highlightTabs() {
-        tabs().map { it.first }.forEach {
-            if (it.isSelected) Glass.pill(it, repository.style) else it.background = null
+        val icons = listOf(R.drawable.tab_calendar, R.drawable.tab_weather, R.drawable.tab_settings)
+        val color = Wallpaper.textColor(this)
+        tabs().forEachIndexed { index, (view, _) ->
+            val button = view as TextView
+            val skin = skin
+            val icon = getDrawable(icons[index])!!.mutate()
+            if (skin == null) {
+                icon.setTint(color)
+                if (button.isSelected) Glass.pill(button, repository.style) else button.background = null
+            } else {
+                icon.setTint(if (button.isSelected) skin.onAccent else skin.dim)
+                button.setTag(R.id.originalColor, Wallpaper.KEEP_COLOR)
+                button.setTextColor(if (button.isSelected) skin.ink else skin.dim)
+            }
+            // Kieu nen dac: vien mau om lay rieng bieu tuong cua tab dang mo
+            val density = resources.displayMetrics.density
+            val pill = GradientDrawable().apply {
+                setSize((54 * density).toInt(), (28 * density).toInt())
+                cornerRadius = 14 * density
+                setColor(if (skin != null && button.isSelected) skin.accent else Color.TRANSPARENT)
+            }
+            val layers = LayerDrawable(arrayOf(pill, icon)).apply {
+                setLayerGravity(1, Gravity.CENTER)
+                setLayerSize(1, (22 * density).toInt(), (22 * density).toInt())
+            }
+            button.setCompoundDrawablesRelativeWithIntrinsicBounds(null, layers, null, null)
         }
+    }
+
+    private var bars = androidx.core.graphics.Insets.NONE
+
+    /** Kieu nen dac: tranh tran len duoi thanh trang thai, thanh tab dinh day. Kieu cu: chua le quanh man hinh. */
+    private fun applyInsets(root: View, bars: androidx.core.graphics.Insets) {
+        this.bars = bars
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        fun top(id: Int, value: Int) = findViewById<View>(id).run { setPadding(paddingLeft, value, paddingRight, paddingBottom) }
+        if (skin == null) return root.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        root.setPadding(bars.left, 0, bars.right, 0)
+        top(R.id.weatherHead, bars.top + dp(10))
+        top(R.id.calendarHead, bars.top + dp(10))
+        top(R.id.settingsPage, bars.top + dp(16))
+        findViewById<View>(R.id.tabBar).setPadding(dp(6), dp(4), dp(6), dp(4) + bars.bottom)
+        findViewById<View>(R.id.statusStrip).run {
+            layoutParams = layoutParams.apply { height = bars.top }
+        }
+        arrangeHeader()
+    }
+
+    /** Phan khong doi cua cac trang theo kieu giao dien; goi mot lan khi tao man hinh. */
+    private fun setUpPages() {
+        val skin = skin
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val pages = listOf(
+            Triple(R.id.weatherTab, R.id.weatherArt, R.id.weatherHead), Triple(R.id.calendarTab, R.id.calendarArt, R.id.calendarHead)
+        )
+        pages.forEach { (tab, art, head) ->
+            findViewById<View>(head).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeArt(tab, art, head) }
+            findViewById<View>(tab).setOnScrollChangeListener { _, _, y, _, _ ->
+                val view = findViewById<View>(art)
+                view.translationY = when (skin?.art) {
+                    null -> y.toFloat() // hieu ung dung yen tren hinh nen
+                    Skin.Art.SHEET -> y * 0.45f // tam thong tin keo len che dan tranh
+                    else -> 0f
+                }
+                // Chu nam tren tranh mo dan khi cuon, khong de chong len gio va pin
+                if (skin != null && skin.art != Skin.Art.FRAME) {
+                    val text = findViewById<View>(if (tab == R.id.weatherTab) R.id.headTop else R.id.dateRow)
+                    if (tab == R.id.weatherTab || skin.art == Skin.Art.SHEET) text.alpha = (1 - y / (90 * density)).coerceIn(0f, 1f)
+                }
+                updateStatusStrip()
+            }
+        }
+        findViewById<View>(R.id.settingsTab).setOnScrollChangeListener { _, _, _, _, _ -> updateStatusStrip() }
+        if (skin == null) return
+
+        listOf(R.id.weatherTab, R.id.calendarTab, R.id.settingsTab).forEach { findViewById<View>(it).isVerticalFadingEdgeEnabled = false }
+        findViewById<View>(R.id.statusStrip).run {
+            setBackgroundColor(skin.background)
+            alpha = 0f
+            visibility = View.VISIBLE
+        }
+        findViewById<View>(R.id.tabBar).run {
+            (layoutParams as ViewGroup.MarginLayoutParams).setMargins(0, 0, 0, 0)
+        }
+        if (skin.art == Skin.Art.SHEET) listOf(R.id.forecastBody, R.id.calendarBody).forEach {
+            findViewById<View>(it).background = GradientDrawable().apply {
+                setColor(skin.background)
+                val round = 28 * density
+                cornerRadii = floatArrayOf(round, round, round, round, 0f, 0f, 0f, 0f)
+            }
+        }
+        // Dau trang lich: ngay nam tren tranh (Toan canh), duoi khung (Son mai) hay o ria duoi tranh (Giay do)
+        val head = findViewById<LinearLayout>(R.id.calendarHead)
+        when (skin.art) {
+            Skin.Art.EDGE -> {
+                head.gravity = Gravity.BOTTOM
+                head.minimumHeight = dp(300)
+            }
+            Skin.Art.SHEET -> head.minimumHeight = dp(292)
+            Skin.Art.FRAME -> findViewById<View>(R.id.calendarSpace).visibility = View.VISIBLE
+        }
+        if (skin.serif) listOf(R.id.temp, R.id.bigDay, R.id.bigLunar).forEach {
+            findViewById<TextView>(it).typeface = resources.getFont(R.font.so_lich)
+        }
+        if (skin.light || skin.art == Skin.Art.FRAME) findViewById<TextView>(R.id.bigDay).run {
+            setTag(R.id.originalColor, Wallpaper.KEEP_COLOR)
+            setTextColor(if (skin.light) skin.accent else skin.gold)
+        }
+    }
+
+    /** Dat o ve tranh khop voi phan dau trang vua sap xong. */
+    private fun placeArt(tab: Int, artId: Int, headId: Int) {
+        val art = findViewById<ArtView>(artId)
+        val head = findViewById<View>(headId)
+        val density = resources.displayMetrics.density
+        val weather = tab == R.id.weatherTab
+        val height = when (skin?.art) {
+            null -> findViewById<View>(tab).height
+            Skin.Art.SHEET -> head.height + (28 * density).toInt()
+            Skin.Art.EDGE -> if (weather) head.top + findViewById<View>(R.id.headTop).bottom + (30 * density).toInt()
+                else findViewById<View>(R.id.dateRow).top + (30 * density).toInt()
+            Skin.Art.FRAME -> {
+                val space = findViewById<View>(if (weather) R.id.artSpace else R.id.calendarSpace)
+                val top = space.top + if (weather) findViewById<View>(R.id.headTop).top else 0
+                val side = head.paddingLeft - 2 * density
+                art.setFrame(side, top + 6 * density, head.width - side, top + space.height - 4 * density)
+                top + space.height
+            }
+        }
+        if (art.layoutParams.height != height) art.post { art.layoutParams = art.layoutParams.apply { this.height = height } }
+    }
+
+    /** Cuon qua khoi tranh thi thanh trang thai co nen dac va doi mau chu theo. */
+    private fun updateStatusStrip() {
+        val skin = skin ?: return
+        val index = currentTab().takeIf { it >= 0 } ?: return
+        val scroll = tabs()[index].second.scrollY
+        val limit = when {
+            index == SETTINGS || skin.art == Skin.Art.FRAME -> 0
+            skin.art == Skin.Art.SHEET ->
+                (findViewById<View>(if (index == CALENDAR) R.id.calendarHead else R.id.weatherHead).height - bars.top).coerceAtLeast(0)
+            else -> (findViewById<View>(if (index == CALENDAR) R.id.dateRow else R.id.weatherBox).top - bars.top).coerceAtLeast(0)
+        }
+        val covered = scroll > limit
+        findViewById<View>(R.id.statusStrip).alpha = if (covered) 1f else 0f
+        val onArt = !covered && index != SETTINGS && skin.art != Skin.Art.FRAME
+        val dark = skin.light && (!onArt || artIsBright)
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = dark
+    }
+
+    /** Phan troi cua tranh dang hien co sang khong, de chon mau gio va pin tren thanh trang thai. */
+    private var artIsBright = true
+
+    /** Dat tranh va hieu ung mua nang cho dau trang thoi tiet va lich. */
+    private fun showArt(weather: Weather?) {
+        val code = weather?.code ?: 0
+        val isDay = weather?.isDay ?: (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 6..17)
+        val sky = Sky.of(code, isDay, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+        val effect = if (weather == null || weather.expired) sky.copy(effect = Sky.Effect.NONE) else sky
+        val skin = skin
+        if (skin == null) {
+            findViewById<ArtView>(R.id.weatherArt).show(null, null, 0f, false, effect)
+            return
+        }
+        val art = Wallpaper.art(this, Wallpaper.artKey(this, code, isDay))
+            ?: Wallpaper.art(this, "halong") ?: return // anh cua nguoi dung bi mat hoac hong
+        findViewById<ArtView>(R.id.weatherArt).show(skin, art.bitmap, art.anchor, art.relight, effect)
+        // Trang lich chi doi anh sang, khong mua gio de de doc
+        findViewById<ArtView>(R.id.calendarArt).show(skin, art.bitmap, art.anchor, art.relight, sky.copy(effect = Sky.Effect.NONE))
+        artIsBright = art.topLight > 0.35f && !(art.relight && sky.light == Sky.Light.NIGHT)
+        updateStatusStrip()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -825,23 +1008,40 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean(KEY_PENDING, pendingBackground)
     }
 
+    /** Sau kieu, moi kieu mot o co hinh thu nho; doi kieu thi dung lai ca man hinh vi hop thoai cung doi mau. */
     private fun setUpStyle() {
-        styleButtons().forEach { (button, style) ->
-            button.setOnClickListener {
-                repository.style = style
-                applyStyle()
-                render()
-                prepareCalendar()
-                highlightTabs()
-                highlightInterval()
-                highlightWidgetText()
-                highlightTextColor()
-                highlightTextEffect()
-                highlightAppText()
-                WeatherWidget.updateAll(this)
-                CalendarWidget.updateAll(this)
+        val box = findViewById<LinearLayout>(R.id.styles)
+        val density = resources.displayMetrics.density
+        UiStyle.SHOWN.chunked(3).forEach { three ->
+            val row = LinearLayout(this).apply { isBaselineAligned = false }
+            three.forEach { style ->
+                val chosen = style == repository.style
+                val item = TextView(this).apply {
+                    text = style.label
+                    textSize = 14f
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    compoundDrawablePadding = (6 * density).toInt()
+                    setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
+                    if (chosen) setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    isSelected = chosen
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(null, StylePreview(style, density), null, null)
+                    setOnClickListener {
+                        if (chosen) return@setOnClickListener
+                        repository.style = style
+                        WeatherWidget.updateAll(context)
+                        CalendarWidget.updateAll(context)
+                        recreate()
+                    }
+                    if (chosen) Glass.pill(this, style)
+                }
+                row.addView(item, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
             }
+            box.addView(row)
         }
+        // Mau va hieu ung chu chi co tac dung khi chu nam tren hinh nen
+        val onPicture = if (skin == null) View.VISIBLE else View.GONE
+        listOf(R.id.textLook, R.id.calWeekday, R.id.calWeekend).forEach { findViewById<View>(it).visibility = onPicture }
         applyStyle()
     }
 
@@ -863,12 +1063,6 @@ class MainActivity : ComponentActivity() {
         button.isSelected = size == repository.widgetText
         if (size == repository.widgetText) Glass.pill(button, repository.style) else button.background = null
     }
-
-    private fun styleButtons() = listOf(
-        findViewById<TextView>(R.id.styleNormal) to UiStyle.NORMAL,
-        findViewById<TextView>(R.id.styleClear) to UiStyle.CLEAR,
-        findViewById<TextView>(R.id.styleFrost) to UiStyle.FROST,
-    )
 
     private fun colorButtons() = listOf(R.id.colorAuto, R.id.colorWhite, R.id.colorYellow, R.id.colorCyan, R.id.colorPink, R.id.colorCustom)
         .map { findViewById<TextView>(it) }
@@ -894,7 +1088,7 @@ class MainActivity : ComponentActivity() {
         showCalendarColors()
         val root = findViewById<View>(R.id.root)
         root.viewTreeObserver.addOnPreDrawListener {
-            Wallpaper.tint(root, ink)
+            Wallpaper.tint(root, ink, skin)
             true
         }
     }
@@ -989,14 +1183,16 @@ class MainActivity : ComponentActivity() {
     /** Cong tac theo dung kieu giao dien dang chon va an mau voi chu cua hinh nen. */
     private fun tintSwitches(color: Int) {
         val style = repository.style
+        val skin = skin
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         val knob = when {
+            skin != null -> skin.onAccent
             style == UiStyle.CLEAR -> ColorUtils.blendARGB(color, Color.WHITE, 0.6f) // long kinh trong nen nut phai sang
             ColorUtils.calculateLuminance(color) > 0.35 -> 0xFF1D2030.toInt()
             else -> Color.WHITE
         }
-        val track = ColorStateList(states, intArrayOf(color, Color.WHITE))
-        val thumb = ColorStateList(states, intArrayOf(knob, 0xFFD5D8E0.toInt()))
+        val track = ColorStateList(states, intArrayOf(skin?.accent ?: color, skin?.dim ?: Color.WHITE))
+        val thumb = ColorStateList(states, intArrayOf(knob, skin?.background ?: 0xFFD5D8E0.toInt()))
         listOf(R.id.swRain, R.id.swMorning, R.id.swLunar, R.id.swHoliday, R.id.swRandom).forEach {
             findViewById<Switch>(it).apply {
                 if (tag != style) {
@@ -1012,17 +1208,20 @@ class MainActivity : ComponentActivity() {
     private fun applyTextColor() {
         val color = Wallpaper.textColor(this)
         ink = color
-        findViewById<HourChartView>(R.id.chart).ink = color
+        findViewById<HourChartView>(R.id.chart).run {
+            ink = color
+            use(skin)
+        }
         tintSwitches(color)
         findViewById<View>(R.id.root).invalidate()
-        val effect = repository.textEffect
+        val effect = if (skin == null) repository.textEffect else if (skin?.art == Skin.Art.SHEET) 1 else 0
         val density = resources.displayMetrics.density
         // Chu trang chuyen sang xanh nhat, mau khac chuyen tu gan trang ve mau do
         val top = if (color == Color.WHITE) Color.WHITE else ColorUtils.blendARGB(color, Color.WHITE, 0.75f)
         val bottom = if (color == Color.WHITE) Color.parseColor("#9CC4FF") else color
-        listOf(R.id.place, R.id.clock, R.id.lunar, R.id.temp, R.id.description, R.id.status).forEach {
+        (HEAD_TEXTS + DATE_TEXTS).forEach {
             val view = findViewById<TextView>(it)
-            view.setTextColor(color)
+            if (view.getTag(R.id.originalColor) != Wallpaper.KEEP_COLOR) view.setTextColor(color)
             // Moi dong chuyen mot luot tu tren xuong
             view.paint.shader = if (effect != 3) null else
                 LinearGradient(0f, 0f, 0f, view.lineHeight.toFloat(), top, bottom, Shader.TileMode.MIRROR)
@@ -1083,19 +1282,32 @@ class MainActivity : ComponentActivity() {
         val weather = shownWeather()
         Glass.backdrop(root, weather?.code ?: 0, weather?.isDay ?: true, style)
         applyCards(root, style)
-        styleButtons().forEach { (button, value) ->
-            button.isSelected = value == style
-            if (value == style) Glass.pill(button, style) else button.background = null
-        }
     }
 
-    /** Cac the co android:tag="card" trong layout doi nen theo kieu. */
+    /**
+     * To nen theo android:tag trong layout: "card" la the, "tip" la loi nhac noi bat, "accent" la nut chinh,
+     * "bare" chi co nen o kieu kinh (kieu nen dac thi de tran).
+     */
     private fun applyCards(view: View, style: UiStyle, liquid: Boolean = true) {
-        // Hop thoai nam o cua so khac nen khong nhin xuyen duoc nen man hinh chinh
-        if (view.tag == "card") {
-            if (liquid) Glass.card(view, style) else view.setBackgroundResource(style.card)
+        val skin = style.skin
+        fun card() {
+            // Hop thoai nam o cua so khac nen khong nhin xuyen duoc nen man hinh chinh
+            if (liquid || skin != null) Glass.card(view, style) else view.setBackgroundResource(style.card)
+        }
+        when (view.tag) {
+            "card" -> if (view.id == R.id.tabBar && skin != null) view.setBackgroundColor(skin.bar) else card()
+            "bare" -> if (skin == null) card()
+            "tip" -> if (skin == null) card() else fixed(view as TextView, skin.box(this, skin.tip), skin.onTip)
+            "accent" -> if (skin == null) fixed(view as TextView, getDrawable(R.drawable.bg_button), 0xFF1D2A4D.toInt())
+                else fixed(view as TextView, skin.box(this, skin.accent), skin.onAccent)
         }
         if (view is ViewGroup) (0 until view.childCount).forEach { applyCards(view.getChildAt(it), style, liquid) }
+    }
+
+    private fun fixed(view: TextView, background: android.graphics.drawable.Drawable?, ink: Int) {
+        view.background = background
+        view.setTag(R.id.originalColor, Wallpaper.KEEP_COLOR)
+        view.setTextColor(ink)
     }
 
     private fun addWidget() {
@@ -1131,7 +1343,7 @@ class MainActivity : ComponentActivity() {
         val day = weather.tomorrow()
         card.visibility = if (day == null) View.GONE else View.VISIBLE
         if (day == null) return
-        findViewById<ImageView>(R.id.tomorrowIcon).setImageResource(WeatherCodes.icon(day.code, true))
+        findViewById<ImageView>(R.id.tomorrowIcon).setImageResource(WeatherCodes.icon(day.code, true, skin?.light == true))
         findViewById<TextView>(R.id.tomorrowInfo).text =
             "${WeatherCodes.text(day.code)} · Mưa ${day.rain}% · ÂL ${LunarCalendar.of(day.date).short}"
         findViewById<TextView>(R.id.tomorrowTemp).text = "${day.min}° / ${day.max}°"
@@ -1154,7 +1366,7 @@ class MainActivity : ComponentActivity() {
         }
         view.clipToOutline = true
         view.findViewById<TextView>(R.id.detailTitle).text = dayLabel(day.date, "EEEE, dd/MM") + "\n" + LunarCalendar.of(day.date).full
-        view.findViewById<ImageView>(R.id.detailIcon).setImageResource(WeatherCodes.icon(day.code, true))
+        view.findViewById<ImageView>(R.id.detailIcon).setImageResource(WeatherCodes.icon(day.code, true, skin?.light == true))
         view.findViewById<TextView>(R.id.detailTemp).text = "${day.min}° / ${day.max}°"
         view.findViewById<TextView>(R.id.detailDesc).text = WeatherCodes.text(day.code)
         view.findViewById<TextView>(R.id.detailStats).text = listOf(
@@ -1179,82 +1391,59 @@ class MainActivity : ComponentActivity() {
         val item = layoutInflater.inflate(R.layout.item_hour, parent, false)
         item.findViewById<TextView>(R.id.hourTime).text = hour.time
         item.findViewById<ImageView>(R.id.hourIcon)
-            .setImageResource(WeatherCodes.icon(hour.code, hour.isDay))
+            .setImageResource(WeatherCodes.icon(hour.code, hour.isDay, skin?.light == true))
         item.findViewById<TextView>(R.id.hourTemp).text = "${hour.temp}°"
         item.findViewById<TextView>(R.id.hourRain).text = "${hour.rain}%"
         return item
     }
 
     /**
-     * Nen ngay le: dia diem va thoi tiet nam hai goc tren, chu to, chua phan giua cho hinh cua ngay do.
-     * Nen khac: bo cuc cu, thoi tiet to o giua. Loi nhac ngay luon o phia duoi.
+     * Toan canh va ba kieu cu: dia diem, nhiet do nam tren tranh roi chua mot khoang trong cho tranh hien ra.
+     * Giay do va Son mai: dia diem, tranh, roi nhiet do o duoi. Hinh ngay le can khoang trong cao hon.
      */
     private fun arrangeHeader() {
-        val festive = sideHeader()
+        val skin = skin
         val holiday = Wallpaper.effective(this) in Wallpaper.holidayKeys
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
-        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
-        val full = LinearLayout.LayoutParams.MATCH_PARENT
-        fun View.moveTo(parent: LinearLayout, index: Int, params: LinearLayout.LayoutParams) {
-            (this.parent as ViewGroup).removeView(this)
-            parent.addView(this, minOf(index, parent.childCount), params)
+        val below = skin?.art == Skin.Art.EDGE || skin?.art == Skin.Art.FRAME
+        val head = findViewById<LinearLayout>(R.id.weatherHead)
+        val top = findViewById<LinearLayout>(R.id.headTop)
+        val box = findViewById<View>(R.id.weatherBox)
+        val parent = if (below) head else top
+        if (box.parent !== parent) {
+            (box.parent as ViewGroup).removeView(box)
+            if (below) head.addView(box, head.indexOfChild(top) + 1) else top.addView(box)
         }
-        // Tra lai le goc truoc khi sap lai; applyTextColor o cuoi se chua cho cho quang sang
-        listOf(R.id.place, R.id.clock, R.id.lunar, R.id.temp, R.id.description, R.id.status)
-            .forEach { leaveRoom(findViewById(it), 0) }
-        val header = findViewById<LinearLayout>(R.id.header)
-        val column = header.parent as LinearLayout
-        val placeBox = findViewById<LinearLayout>(R.id.placeBox)
-        val box = findViewById<LinearLayout>(R.id.weatherBox)
-        val status = findViewById<TextView>(R.id.status)
-        val lunar = findViewById<TextView>(R.id.lunar)
-
-        if (festive) {
-            box.moveTo(header, 1, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = dp(8) })
-            status.moveTo(placeBox, 3, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(6) })
-        } else {
-            box.moveTo(column, column.indexOfChild(header) + 1, LinearLayout.LayoutParams(full, wrap).apply { topMargin = dp(12) })
-            status.moveTo(box, 2, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(6) })
+        findViewById<View>(R.id.artSpace).visibility = if (skin?.art == Skin.Art.FRAME) View.VISIBLE else View.GONE
+        top.minimumHeight = when {
+            landscape -> 0
+            skin?.art == Skin.Art.EDGE -> dp(280)
+            skin?.art == Skin.Art.SHEET -> dp(if (holiday) 420 else 350)
+            skin == null && holiday -> dp(430)
+            skin == null && Wallpaper.effective(this) != Wallpaper.AUTO -> dp(270)
+            else -> 0
         }
-        box.gravity = if (festive) android.view.Gravity.END else android.view.Gravity.CENTER_HORIZONTAL
-        findViewById<View>(R.id.artSpace).visibility = if (holiday && !landscape) View.VISIBLE else View.GONE
-
-        findViewById<TextView>(R.id.place).textSize = if (festive) 30f else 22f
-        findViewById<TextClock>(R.id.clock).textSize = 15f
-        lunar.textSize = 14f
-        status.textSize = 13f
-        findViewById<LinearLayout>(R.id.hero).orientation =
-            if (festive) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        val icon = dp(if (festive) 68 else 150)
-        findViewById<ImageView>(R.id.icon).layoutParams = LinearLayout.LayoutParams(icon, icon).apply {
-            gravity = android.view.Gravity.CENTER
-            marginEnd = if (festive) dp(6) else 0
+        if (skin?.art == Skin.Art.EDGE) findViewById<View>(R.id.placeBox).run {
+            // Nhan giay dan len goc tranh
+            if (background == null) {
+                background = GradientDrawable().apply {
+                    setColor(skin.background)
+                    val round = 14 * density
+                    cornerRadii = floatArrayOf(0f, 0f, round, round, round, round, 0f, 0f)
+                }
+                setPadding(dp(20), dp(6), dp(16), dp(10))
+                (layoutParams as ViewGroup.MarginLayoutParams).marginStart = -dp(20)
+            }
         }
-        findViewById<TextView>(R.id.temp).apply {
-            textSize = if (festive) 88f else 104f
-            layoutParams = LinearLayout.LayoutParams(wrap, wrap).apply { gravity = android.view.Gravity.CENTER }
-        }
-        findViewById<TextView>(R.id.description).textSize = 24f
         setClockFormat()
         showLunar()
         applyTextColor()
     }
 
-    /** Hai cot cho nen ngay le; man hep hoac chu to thi xep doc nhu thuong. */
-    private fun sideHeader(): Boolean {
-        val config = resources.configuration
-        return Wallpaper.effective(this) in Wallpaper.holidayKeys &&
-            config.screenWidthDp >= 360 && config.fontScale <= 1.15f
-    }
-
     private fun showLunar() {
-        // Nen ngay le thi cot ben trai hep, tach ten tiet va ngay sang tiet thanh hai dong
-        val term = LunarCalendar.solarTermLine()
-        val festive = sideHeader()
-        findViewById<TextView>(R.id.lunar).text =
-            LunarCalendar.today().full + "\n" + if (festive) term.replace(" · ", "\n") else term
+        findViewById<TextView>(R.id.lunar).text = LunarCalendar.today().full + "\n" + LunarCalendar.solarTermLine()
     }
 
     /** Danh sach gio, ngay dang hien; du lieu khong doi thi khong dung lai. */
@@ -1284,14 +1473,18 @@ class MainActivity : ComponentActivity() {
         arrangeHeader()
         val weather = shownWeather()
         showState(weather)
+        showArt(weather)
         if (weather == null) return
         Glass.backdrop(findViewById(R.id.root), weather.code, weather.isDay, repository.style)
         findViewById<TextView>(R.id.place).text = "${weather.place} ▾"
         findViewById<ImageView>(R.id.icon).apply {
-            setImageResource(WeatherCodes.icon(weather.code, weather.isDay))
+            setImageResource(WeatherCodes.icon(weather.code, weather.isDay, skin?.light == true))
             contentDescription = WeatherCodes.text(weather.code)
         }
         findViewById<TextView>(R.id.temp).text = "${weather.temp}°"
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        findViewById<TextView>(R.id.range).text = weather.days.firstOrNull { it.date == today }
+            ?.let { "Cao ${it.max}° · Thấp ${it.min}°" } ?: "Cảm giác ${weather.feels}°"
         findViewById<TextView>(R.id.description).text = WeatherCodes.text(weather.code)
         findViewById<TextView>(R.id.feels).text = "${weather.feels}°"
         findViewById<TextView>(R.id.humidity).text = "${weather.humidity}%"
@@ -1330,8 +1523,10 @@ class MainActivity : ComponentActivity() {
         val days = findViewById<LinearLayout>(R.id.days)
         days.removeAllViews()
         // Tai san 10 ngay de phong mat mang, man hinh chi hien 7 ngay tu hom nay
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        weather.days.take(7).forEach { day ->
+        val week = weather.days.take(7)
+        val low = week.minOf { it.min }
+        val high = week.maxOf { it.max }
+        week.forEach { day ->
             val item = layoutInflater.inflate(R.layout.item_day, days, false)
             item.findViewById<TextView>(R.id.dayName).text =
                 SpannableStringBuilder(if (day.date == today) "Hôm nay" else dayLabel(day.date, "EEE dd/MM")).apply {
@@ -1339,11 +1534,13 @@ class MainActivity : ComponentActivity() {
                     val start = length
                     append("\nÂL ${LunarCalendar.of(day.date).short}")
                     setSpan(RelativeSizeSpan(0.82f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    setSpan(ForegroundColorSpan(0xB3FFFFFF.toInt()), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(ForegroundColorSpan(Wallpaper.mutedColor(this@MainActivity)), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
-            item.findViewById<ImageView>(R.id.dayIcon).setImageResource(WeatherCodes.icon(day.code, true))
+            item.findViewById<ImageView>(R.id.dayIcon).setImageResource(WeatherCodes.icon(day.code, true, skin?.light == true))
             item.findViewById<TextView>(R.id.dayRain).text = "${day.rain}%"
-            item.findViewById<TextView>(R.id.dayTemp).text = "${day.min}° / ${day.max}°"
+            item.findViewById<TextView>(R.id.dayMin).text = "${day.min}°"
+            item.findViewById<TextView>(R.id.dayMax).text = "${day.max}°"
+            item.findViewById<RangeBar>(R.id.dayBar).show(low, high, day.min, day.max, skin)
             item.setOnClickListener { showDay(day) }
             days.addView(item)
         }
@@ -1359,6 +1556,8 @@ class MainActivity : ComponentActivity() {
         private const val KEY_PENDING = "pendingBackground"
         private const val CUSTOM = 5
         private const val GLOW = 10
+        private val HEAD_TEXTS = listOf(R.id.place, R.id.clock, R.id.lunar, R.id.temp, R.id.description, R.id.range, R.id.status)
+        private val DATE_TEXTS = listOf(R.id.bigDay, R.id.bigWeekday, R.id.bigMonth, R.id.bigLunar, R.id.bigLunarMonth)
         const val KEY_CALENDAR = "calendar"
         const val KEY_DATE = "date"
         const val KEY_ADD = "add"

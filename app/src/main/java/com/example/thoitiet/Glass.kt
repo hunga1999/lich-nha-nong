@@ -38,18 +38,26 @@ object Glass {
     private var lowMemory: Boolean? = null
 
     /** May yeu (Android Go hoac tu 3 GB RAM tro xuong) khong ve noi shader tren tung tam. */
-    private fun liquid(context: Context): Boolean {
-        if (!supported) return false
-        val low = lowMemory ?: run {
+    private fun liquid(context: Context) = supported && !weak(context)
+
+    /** May yeu: khong chay shader va khong cho hieu ung mua nang chay lien tuc. */
+    fun weak(context: Context): Boolean {
+        return lowMemory ?: run {
             val manager = context.getSystemService(ActivityManager::class.java)
             val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
             (manager.isLowRamDevice || memory.totalMem <= 3L shl 30).also { lowMemory = it }
         }
-        return !low
     }
 
     /** Nen man hinh. */
     fun backdrop(root: View, code: Int, isDay: Boolean, style: UiStyle) {
+        style.skin?.let { skin ->
+            picture = null
+            if ((root.background as? SkinBackdrop)?.skin !== skin) {
+                root.background = SkinBackdrop(skin, root.resources.displayMetrics.density)
+            }
+            return
+        }
         picture = Wallpaper.current(root.context)
         if (liquid(root.context) && style != UiStyle.NORMAL) {
             palette = palette(code, isDay)
@@ -66,6 +74,10 @@ object Glass {
     }
 
     fun card(view: View, style: UiStyle) {
+        style.skin?.let {
+            view.background = it.box(view.context, it.surface)
+            return
+        }
         if (liquid(view.context) && style != UiStyle.NORMAL) {
             glass(view, if (style == UiStyle.FROST) Kind.FROST else Kind.CLEAR)
         } else if (picture == null) {
@@ -74,8 +86,8 @@ object Glass {
             // Khong lam nhoe duoc hinh nen thi phu toi de chu noi ro tren hinh
             val density = view.resources.displayMetrics.density
             val shade = GradientDrawable().apply {
-                setColor(0x73101828)
-                cornerRadius = 28 * density
+                setColor(if (style == UiStyle.NORMAL) 0x33101828 else 0x73101828)
+                cornerRadius = CORNER * density
             }
             view.background = LayerDrawable(arrayOf(shade, view.context.getDrawable(style.card)))
         }
@@ -83,6 +95,10 @@ object Glass {
 
     /** Nut dang duoc chon: tam kinh sang hon. */
     fun pill(view: View, style: UiStyle) {
+        style.skin?.let {
+            view.background = it.box(view.context, it.selected)
+            return
+        }
         if (liquid(view.context) && style != UiStyle.NORMAL) {
             glass(view, if (style == UiStyle.FROST) Kind.FROST else Kind.CLEAR, raised = true)
         } else {
@@ -149,6 +165,9 @@ object Glass {
         return IntArray(colors.size) { colors[it].toInt() }
     }
 
+    /** Bo goc chung cua the kinh, khop voi card_*.xml. */
+    const val CORNER = 24f
+
     enum class Kind { BACKDROP, CLEAR, FROST }
 }
 
@@ -182,7 +201,7 @@ class GlassDrawable(
         val width = bounds.width().toFloat()
         val height = bounds.height().toFloat()
         val density = host.resources.displayMetrics.density
-        val radius = if (kind == Glass.Kind.BACKDROP) 0f else minOf(28 * density, width / 2, height / 2)
+        val radius = if (kind == Glass.Kind.BACKDROP) 0f else minOf(Glass.CORNER * density, width / 2, height / 2)
         val window = host.rootView
         shader.setFloatUniform("window", window.width.toFloat(), window.height.toFloat())
         shader.setFloatUniform("origin", drawnX.toFloat(), drawnY.toFloat())
@@ -299,7 +318,7 @@ class GlassDrawable(
                 float2 n = q.x > 0.0 && q.y > 0.0 ? normalize(q) : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
                 n *= sign(from);
 
-                float bevel = min(22.0 * density, min(half_.x, half_.y));
+                float bevel = min(14.0 * density, min(half_.x, half_.y));
                 float edge = clamp(1.0 + d / bevel, 0.0, 1.0);
                 // Be cong manh dan ve phia mep nhu mot thau kinh day
                 float bend = edge * edge * edge * bevel * 1.05;
@@ -307,20 +326,20 @@ class GlassDrawable(
                 float soft = mix(30.0, 80.0, frost) * density;
                 float2 shift = n * bend;
                 // Giua tam kinh nhoe di de chu khong lan vao hinh, sat mep van trong
-                float haze = max(frost, 0.88 * (1.0 - smoothstep(0.35, 1.0, edge)));
+                float haze = max(frost, 0.95 * (1.0 - smoothstep(0.45, 1.0, edge)));
                 half3 c = half3(
                     back(at + shift * 1.07, soft, haze).r,
                     back(at + shift, soft, haze).g,
                     back(at + shift * 0.93, soft, haze).b);
 
                 // Than kinh: lam toi nen cho chu trang noi ro, kinh mo phu them mot lop sua
-                c *= half(mix(0.76, 0.82, frost) - usePhoto * 0.10);
-                c = mix(c, half3(1.0), half(mix(0.03, 0.10, frost) + raised * 0.14));
+                c *= half(mix(0.70, 0.78, frost) - usePhoto * 0.12);
+                c = mix(c, half3(1.0), half(mix(0.02, 0.12, frost) + raised * 0.17));
                 // Phan sang: vien manh, ruc o hai phia doi dien nguon sang
                 float facing = dot(n, normalize(float2(-0.55, -0.83)));
                 float spot = pow(abs(facing), 3.0);
-                float rim = smoothstep(-1.8 * density, -0.2 * density, d);
-                c += half3(half(rim * (0.10 + 0.50 * spot)));
+                float rim = smoothstep(-1.4 * density, -0.2 * density, d);
+                c += half3(half(rim * (0.07 + 0.30 * spot)));
                 c += half3(half(pow(edge, 4.0) * 0.16 * max(facing, 0.0)));
                 // Bong do ben trong phia doi dien tao do day
                 c *= half(1.0 - 0.16 * edge * edge * max(-facing, 0.0));

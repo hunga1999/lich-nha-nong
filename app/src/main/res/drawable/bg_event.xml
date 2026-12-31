@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#40FFFFFF">
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?attr/choiceSelected">
     <item>
         <shape>
-            <corners android:radius="18dp" />
-            <solid android:color="#24FFFFFF" />
-            <stroke android:width="1dp" android:color="#4DFFFFFF" />
+            <corners android:radius="16dp" />
+            <solid android:color="?attr/choiceFill" />
         </shape>
     </item>
 </ripple>

@@ -202,6 +202,34 @@ object Wallpaper {
         return Picture(sharp, blur(sharp)).also { cached = key to it }
     }
 
+    /** Tranh nguyen ban (khong phu toi) cho ba kieu nen dac, kem do sang phan dau de chon mau thanh trang thai. */
+    class Art(val key: String, val bitmap: Bitmap, val anchor: Float, val relight: Boolean, val topLight: Float)
+
+    private var cachedArt: Art? = null
+
+    /** Kieu nen dac luon can mot buc tranh: de "Thoi tiet" thi chon canh hop voi troi va gio luc nay. */
+    fun artKey(context: Context, code: Int, isDay: Boolean, now: Calendar = Calendar.getInstance()): String {
+        val key = effective(context)
+        return if (key == AUTO) SkyArt.pick(code, isDay, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.DAY_OF_YEAR)) else key
+    }
+
+    @Synchronized
+    fun art(context: Context, key: String): Art? {
+        cachedArt?.let { if (it.key == key) return it }
+        cached = null // kieu nay khong dung ban phu toi
+        val options = BitmapFactory.Options().apply { inScaled = false }
+        val bitmap = if (key == PHOTO) BitmapFactory.decodeFile(photoFile(context).path, options)
+            else pictureId(key)?.let { BitmapFactory.decodeResource(context.resources, it, options) }
+        if (bitmap == null) return null
+        var light = 0f
+        for (x in 0 until 12) for (y in 0 until 4) {
+            light += Color.luminance(bitmap.getPixel(bitmap.width * x / 12, bitmap.height * y / 40)) / 48
+        }
+        val relight = key != PHOTO && key !in holidayKeys && key !in SkyArt.DARK
+        val anchor = if (key.startsWith(TEAR)) 0.62f else SkyArt.ANCHOR[key] ?: 0.8f
+        return Art(key, bitmap, anchor, relight, light).also { cachedArt = it }
+    }
+
     /** Chep anh duoc chon vao app (thu nho) de khong phu thuoc quyen doc anh ve sau. */
     fun importPhoto(context: Context, uri: Uri): Boolean {
         val bitmap = runCatching { decode(context, uri) }.getOrNull() ?: return false
@@ -211,6 +239,7 @@ object Wallpaper {
         synchronized(this) {
             if (!temp.renameTo(photoFile(context))) return false
             cached = null
+            cachedArt = null
             cachedColors = null
             prefs(context).edit { remove("colorStamp") }
         }
@@ -323,6 +352,10 @@ object Wallpaper {
 
     /** Nen hop thoai cung tong voi hinh nen; null la giu kieu mac dinh. */
     fun panelDrawable(context: Context): Drawable? {
+        skin(context)?.let {
+            val edge = if (it.art == Skin.Art.FRAME) it.accent else it.line
+            return it.box(context, if (it.light) it.background else it.surface, if (it.art == Skin.Art.FRAME) 12f else 26f, edge)
+        }
         val colors = colors(context)?.bands ?: return null
         // Kieu kinh nhin xuyen xuong app (da lam nhoe nen chu phia sau khong roi); con lai thi dac
         val alpha = when (WeatherRepository(context).style.takeIf { Build.VERSION.SDK_INT >= 31 }) {
@@ -335,13 +368,14 @@ object Wallpaper {
 
     /** Nen widget ve san theo ti le widget, vi widget khong tu ve nen duoc. */
     fun widgetPicture(context: Context, widthDp: Int, heightDp: Int): Bitmap? {
+        skin(context)?.let { return if (it.art == Skin.Art.SHEET) widgetScene(context, it, widthDp, heightDp) else null }
         val colors = colors(context)?.bands ?: return null
         val width = 360 // du net ma van nhe, widget chi duoc gui anh nho
         val height = (width * heightDp / widthDp.coerceAtLeast(1)).coerceIn(90, 640)
         val alpha = when (WeatherRepository(context).style) {
             UiStyle.NORMAL -> 255
             UiStyle.CLEAR -> 170
-            UiStyle.FROST -> 215
+            else -> 215
         }
         val result = createBitmap(width, height)
         val drawable = PanelDrawable(colors, 28f * width / widthDp.coerceAtLeast(1), alpha)
@@ -350,8 +384,42 @@ object Wallpaper {
         return result
     }
 
+    /** Kieu Toan canh: widget la tranh dang dung, phu mau nen cho chu trang noi len. */
+    private fun widgetScene(context: Context, skin: Skin, widthDp: Int, heightDp: Int): Bitmap? {
+        val weather = WeatherRepository(context).cached()
+        val art = art(context, artKey(context, weather?.code ?: 0, weather?.isDay ?: true)) ?: return null
+        val width = 480
+        val height = (width * heightDp / widthDp.coerceAtLeast(1)).coerceIn(120, 640)
+        val result = createBitmap(width, height)
+        val canvas = Canvas(result)
+        val scale = maxOf(width / art.bitmap.width.toFloat(), height / art.bitmap.height.toFloat())
+        val top = (art.bitmap.height * scale * art.anchor - height / 2f).coerceIn(0f, art.bitmap.height * scale - height)
+        val source = android.graphics.BitmapShader(art.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        source.setLocalMatrix(Matrix().apply {
+            setScale(scale, scale)
+            postTranslate((width - art.bitmap.width * scale) / 2, -top)
+        })
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = source }
+        val radius = 26f * width / widthDp.coerceAtLeast(1)
+        val area = RectF(0f, 0f, width.toFloat(), height.toFloat())
+        canvas.drawRoundRect(area, radius, radius, paint)
+        paint.shader = null
+        paint.color = (skin.background and 0xFFFFFF) or 0xA8000000.toInt()
+        canvas.drawRoundRect(area, radius, radius, paint)
+        return result
+    }
+
+    /** Bo mau cua kieu nen dac dang chon; null la ba kieu tren nen anh. */
+    fun skin(context: Context): Skin? = WeatherRepository(context).style.skin
+
+    fun goldColor(context: Context): Int = skin(context)?.gold ?: CalendarTab.GOLD
+
+    fun eventColor(context: Context): Int = skin(context)?.event ?: CalendarTab.EVENT
+
+    fun mutedColor(context: Context): Int = skin(context)?.dim ?: 0xB3FFFFFF.toInt()
+
     /** Mau chu nguoi dung chon; "Tu dong" thi tinh theo mau anh nen. Dung cho man thoi tiet va lich. */
-    fun textColor(context: Context): Int = when (WeatherRepository(context).textColor) {
+    fun textColor(context: Context): Int = skin(context)?.ink ?: when (WeatherRepository(context).textColor) {
         1 -> Color.WHITE
         2 -> Color.parseColor("#FFE082")
         3 -> Color.parseColor("#80DEEA")
@@ -374,9 +442,9 @@ object Wallpaper {
     private fun palette(context: Context): Palette? =
         if (WeatherRepository(context).textColor != 0) null else paletteOf(effective(context))
 
-    fun holidayColor(context: Context): Int = palette(context)?.holiday ?: CalendarTab.HOLIDAY
+    fun holidayColor(context: Context): Int = skin(context)?.holiday ?: palette(context)?.holiday ?: CalendarTab.HOLIDAY
 
-    fun festivalColor(context: Context): Int = palette(context)?.festival ?: CalendarTab.FESTIVAL
+    fun festivalColor(context: Context): Int = skin(context)?.festival ?: palette(context)?.festival ?: CalendarTab.FESTIVAL
 
     private fun photoColor(soft: Bitmap): Int {
         var r = 0
@@ -400,16 +468,17 @@ object Wallpaper {
     }
 
     /** Mau so ngay thu 2 den thu 6 tren lich. */
-    fun weekdayColor(context: Context): Int =
+    fun weekdayColor(context: Context): Int = skin(context)?.ink ?:
         WeatherRepository(context).calendarWeekday.takeIf { it != 0 } ?: textColor(context)
 
     /** Mau thu 7, chu nhat. Chu da la mau vang thi de trang cho con phan biet. */
-    fun weekendColor(context: Context): Int = WeatherRepository(context).calendarWeekend.takeIf { it != 0 }
+    fun weekendColor(context: Context): Int = skin(context)?.weekend ?: WeatherRepository(context).calendarWeekend.takeIf { it != 0 }
         ?: palette(context)?.weekend
         ?: if (textColor(context) == Color.parseColor("#FFE9A8")) Color.WHITE else Color.parseColor("#FFE9A8")
 
     /** Mau vong hom nay; null la giu vong xanh mac dinh. */
     fun todayColor(context: Context): Int? = WeatherRepository(context).calendarToday.takeIf { it != 0 }
+        ?: skin(context)?.accent
         ?: palette(context)?.today
         ?: textColor(context).takeIf { it != Color.WHITE }
 
@@ -417,7 +486,7 @@ object Wallpaper {
      * Doi moi chu trang trong cay [view] sang [color], giu nguyen do mo. Chu co mau rieng (ngay le, chat
      * luong khong khi) thi de yen. Luoi lich tu to mau nen bo qua.
      */
-    fun tint(view: View, color: Int) {
+    fun tint(view: View, color: Int, skin: Skin? = null) {
         // Ham nay chay truoc moi khung hinh. Nhanh dang an thi bo qua: luc hien lai se co khung hinh moi
         // va duoc to truoc khi ve
         if (view.visibility != View.VISIBLE || view.id == R.id.monthGrid || view.id == R.id.colorWhite) return
@@ -428,10 +497,14 @@ object Wallpaper {
                 val known = saved as? Tinted
                 // Mau hien tai khong phai mau minh da to nghia la man hinh vua dat mau moi
                 val original = if (known != null && known.target == current) known.original else current
-                if (original and 0xFFFFFF == 0xFFFFFF) {
+                val target = when {
+                    skin != null -> skin.map(original)
                     // Do mo cua chu goc nhan voi do mo cua mau da chon
-                    val alpha = Color.alpha(original) * Color.alpha(color) / 255
-                    val target = (color and 0xFFFFFF) or (alpha shl 24)
+                    original and 0xFFFFFF == 0xFFFFFF ->
+                        (color and 0xFFFFFF) or (Color.alpha(original) * Color.alpha(color) / 255 shl 24)
+                    else -> null
+                }
+                if (target != null) {
                     if (target != current) view.setTextColor(target)
                     if (known == null) view.setTag(R.id.originalColor, Tinted(original, target))
                     else {
@@ -441,7 +514,7 @@ object Wallpaper {
                 }
             }
         }
-        if (view is ViewGroup) for (index in 0 until view.childCount) tint(view.getChildAt(index), color)
+        if (view is ViewGroup) for (index in 0 until view.childCount) tint(view.getChildAt(index), color, skin)
     }
 
     private class Tinted(var original: Int, var target: Int)
@@ -477,6 +550,30 @@ object Wallpaper {
 
     // Tien to khoa cua tranh lich bloc, theo sau la vi tri trong TearPhotos.ALL
     private const val TEAR = "lich:"
+}
+
+/** Chon tranh theo troi, va vi tri canh chinh cua tung hinh khi cat vao o tranh nam ngang. */
+internal object SkyArt {
+    private val CLEAR = listOf("paddy", "gate", "sea", "lotus", "sapa", "turtle", "halong", "muine")
+
+    /** Hinh von da la canh toi, khong ha sang them ve dem. */
+    val DARK = setOf("night", "hoian")
+
+    val ANCHOR = mapOf(
+        "tet" to 0.4f, "hungking" to 0.4f, "national" to 0.4f, "midautumn" to 0.35f, "newyear" to 0.52f,
+        "valentine" to 0.36f, "women" to 0.4f, "children" to 0.42f, "vulan" to 0.42f, "teacher" to 0.58f,
+        "christmas" to 0.5f, "blossom" to 0.15f, "night" to 0.6f, "sunrise" to 0.62f, "forest" to 0.6f, Wallpaper.PHOTO to 0.4f
+    )
+
+    fun pick(code: Int, isDay: Boolean, hour: Int, day: Int): String = when {
+        !isDay -> "night"
+        code >= 51 -> "forest"
+        code == 45 || code == 48 -> "trangan"
+        hour < 7 -> "sunrise"
+        hour >= 16 -> "buffalo"
+        code == 3 -> "halong"
+        else -> CLEAR[day % CLEAR.size]
+    }
 }
 
 /** Thu tu ngau nhien nhung di het ca kho roi moi lap lai. */
@@ -549,8 +646,9 @@ fun <T : Dialog> T.themed(): T {
     // Danh sach trong hop thoai dung dan khi cuon nen to mau truoc moi khung hinh
     window?.decorView?.let { decor ->
         val color = Wallpaper.textColor(context)
+        val skin = Wallpaper.skin(context)
         decor.viewTreeObserver.addOnPreDrawListener {
-            Wallpaper.tint(decor, color)
+            Wallpaper.tint(decor, color, skin)
             true
         }
     }
@@ -565,7 +663,7 @@ private var openPanels = 0
 
 /** Kieu kinh: lam nhoe man hinh app trong luc hop thoai mo, de nhin xuyen qua tam kinh ma chu van ro. */
 fun Dialog.blurBehind() {
-    if (Build.VERSION.SDK_INT < 31 || WeatherRepository(context).style == UiStyle.NORMAL) return
+    if (Build.VERSION.SDK_INT < 31 || WeatherRepository(context).style.let { it != UiStyle.CLEAR && it != UiStyle.FROST }) return
     var owner: Context? = context
     while (owner !is Activity) owner = (owner as? ContextWrapper)?.baseContext ?: return
     val behind = owner.window.decorView

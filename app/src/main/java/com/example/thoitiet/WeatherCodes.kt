@@ -17,15 +17,19 @@ object WeatherCodes {
         else -> "Không rõ"
     }
 
-    fun icon(code: Int, isDay: Boolean): Int = when (code) {
-        0 -> if (isDay) R.drawable.ic_sunny else R.drawable.ic_night
-        1, 2 -> if (isDay) R.drawable.ic_partly_day else R.drawable.ic_partly_night
-        45, 48 -> R.drawable.ic_fog
-        in 51..67, in 80..82 -> R.drawable.ic_rain
-        in 71..77, 85, 86 -> R.drawable.ic_snow
-        in 95..99 -> R.drawable.ic_thunder
-        else -> R.drawable.ic_cloudy
+    /** [paper]: bo bieu tuong dam mau hon, cho nen giay sang. */
+    fun icon(code: Int, isDay: Boolean, paper: Boolean = false): Int = when (code) {
+        0 -> if (isDay) pick(paper, R.drawable.ic_sunny, R.drawable.ic_sunny_paper) else pick(paper, R.drawable.ic_night, R.drawable.ic_night_paper)
+        1, 2 -> if (isDay) pick(paper, R.drawable.ic_partly_day, R.drawable.ic_partly_day_paper)
+            else pick(paper, R.drawable.ic_partly_night, R.drawable.ic_partly_night_paper)
+        45, 48 -> pick(paper, R.drawable.ic_fog, R.drawable.ic_fog_paper)
+        in 51..67, in 80..82 -> pick(paper, R.drawable.ic_rain, R.drawable.ic_rain_paper)
+        in 71..77, 85, 86 -> pick(paper, R.drawable.ic_snow, R.drawable.ic_snow_paper)
+        in 95..99 -> pick(paper, R.drawable.ic_thunder, R.drawable.ic_thunder_paper)
+        else -> pick(paper, R.drawable.ic_cloudy, R.drawable.ic_cloudy_paper)
     }
+
+    private fun pick(paper: Boolean, normal: Int, onPaper: Int) = if (paper) onPaper else normal
 
     private enum class Sky { DAY, NIGHT, CLOUDY, RAIN }
 
@@ -50,6 +54,9 @@ object WeatherCodes {
     fun widgetBackground(code: Int, isDay: Boolean, style: UiStyle): Int {
         val index = sky(code, isDay).ordinal
         return when (style) {
+            UiStyle.PAPER -> return R.drawable.widget_paper
+            UiStyle.SCENE -> return R.drawable.widget_scene
+            UiStyle.LACQUER -> return R.drawable.widget_lacquer
             UiStyle.NORMAL -> intArrayOf(
                 R.drawable.widget_normal_day, R.drawable.widget_normal_night,
                 R.drawable.widget_normal_cloudy, R.drawable.widget_normal_rain

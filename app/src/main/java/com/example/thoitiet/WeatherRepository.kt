@@ -61,6 +61,11 @@ class WeatherRepository(private val context: Context) {
         get() = UiStyle.entries.getOrElse(prefs.getInt("style", UiStyle.CLEAR.ordinal)) { UiStyle.CLEAR }
         set(value) = prefs.edit { putInt("style", value.ordinal) }
 
+    /** Nguoi moi cai thi bat dau bang kieu Giay do; ai dang dung ban cu thi giu nguyen kieu dang thay. */
+    fun settleStyle() {
+        if (!prefs.contains("style")) style = if (prefs.all.isEmpty()) UiStyle.PAPER else UiStyle.CLEAR
+    }
+
     /** Co chu tren widget: 0 nho, 1 vua, 2 lon. */
     var widgetText: Int
         get() = prefs.getInt("widgetText", 1).coerceIn(0, 2)

@@ -1,0 +1,8 @@
+<!-- Sinh tu bieu_tuong.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <group android:translateX="30" android:translateY="3" android:scaleX="0.56" android:scaleY="0.56">
+    <path android:pathData="M22,0A24,24 0 1,0 46,30A19,19 0 0,1 22,0z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="6" android:startY="4" android:endX="36" android:endY="46" android:startColor="#FFE0A93A" android:endColor="#FFB67A16" /></aapt:attr></path></group>
+    <group android:scaleX="0.86" android:scaleY="0.86" android:translateX="0" android:translateY="12">
+    <path android:pathData="M18,50C10.8,50 5,44.6 5,37.8C5,31.4 10,26.3 16.4,25.8C18.6,17.6 25.6,12 34,12C43.4,12 51,18.6 52.2,27.4C57,28.6 60,33 60,38.2C60,44.8 54.8,50 48.4,50z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="20" android:startY="12" android:endX="40" android:endY="50" android:startColor="#FFB4C6D0" android:endColor="#FF7F99A8" /></aapt:attr></path></group>
+</vector>

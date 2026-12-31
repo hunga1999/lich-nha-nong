@@ -56,7 +56,7 @@ class ColorDot(private val color: Int?, private val selected: Boolean, size: Flo
         canvas.drawCircle(x, y, inner, paint)
         if (selected) {
             paint.strokeWidth = outer * 0.13f
-            paint.color = Color.WHITE
+            paint.color = ring
             canvas.drawCircle(x, y, outer - paint.strokeWidth / 2, paint)
         }
         if (mark.isEmpty()) return
@@ -78,6 +78,11 @@ class ColorDot(private val color: Int?, private val selected: Boolean, size: Flo
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
+
+    companion object {
+        /** Vong bao o dang chon; MainActivity doi sang mau dam khi nen la giay. */
+        var ring = Color.WHITE
+    }
 }
 
 /** Do mo thap nhat: mo hon nua thi chu gan nhu bien mat, ca chu trong man cai dat. */

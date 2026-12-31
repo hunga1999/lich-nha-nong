@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nen cua cac o chon trong hop thoai, doi theo kieu giao dien -->
+    <attr name="choiceFill" format="color" />
+    <attr name="choiceSelected" format="color" />
+    <attr name="choiceStroke" format="color" />
+    <color name="paper_bg">#F7F1E3</color>
+    <color name="paper_accent">#B3261E</color>
+    <color name="scene_bg">#0F2A3A</color>
+    <color name="lacquer_bg">#1C0D0B</color>
+</resources>

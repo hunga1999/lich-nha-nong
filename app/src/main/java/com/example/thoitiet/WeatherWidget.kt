@@ -154,7 +154,8 @@ class WeatherWidget : AppWidgetProvider() {
         }
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_weather)
+            val skin = Wallpaper.skin(context)
+            val views = RemoteViews(context.packageName, if (skin?.light == true) R.layout.widget_weather_paper else R.layout.widget_weather)
             val weekday = SimpleDateFormat("EEEE", Locale("vi", "VN")).format(Date())
             val dateFormat = "'$weekday', dd/MM"
             views.setCharSequence(R.id.widgetDate, "setFormat12Hour", dateFormat)
@@ -170,8 +171,8 @@ class WeatherWidget : AppWidgetProvider() {
             val ink = Wallpaper.textColor(context)
             listOf(R.id.widgetClock, R.id.widgetDate, R.id.widgetTemp, R.id.widgetDesc, R.id.widgetAdvice)
                 .forEach { views.setTextColor(it, ink) }
-            views.setTextColor(R.id.widgetPlace, (ink and 0xFFFFFF) or 0xDD000000.toInt())
-            views.setTextColor(R.id.widgetLunar, if (ink == Color.WHITE) Color.parseColor("#FFE9A8") else ink)
+            views.setTextColor(R.id.widgetPlace, skin?.dim ?: ((ink and 0xFFFFFF) or 0xDD000000.toInt()))
+            views.setTextColor(R.id.widgetLunar, skin?.gold ?: if (ink == Color.WHITE) Color.parseColor("#FFE9A8") else ink)
             views.setTextColor(R.id.widgetAqi, ink)
             // Chua co du lieu van phai doi nen theo kieu da chon
             views.setInt(
@@ -185,12 +186,12 @@ class WeatherWidget : AppWidgetProvider() {
                 views.setTextViewText(R.id.widgetPlace, weather.place)
                 views.setTextViewText(R.id.widgetTemp, "${weather.temp}°")
                 views.setTextViewText(R.id.widgetDesc, WeatherCodes.text(weather.code))
-                views.setImageViewResource(R.id.widgetIcon, WeatherCodes.icon(weather.code, weather.isDay))
+                views.setImageViewResource(R.id.widgetIcon, WeatherCodes.icon(weather.code, weather.isDay, skin?.light == true))
                 val air = weather.air
                 val aqi = air?.let { "AQI ${it.aqi} · ${it.level}" } ?: ""
                 if (System.currentTimeMillis() - weather.updatedAt <= STALE_AFTER) {
                     views.setTextViewText(R.id.widgetAqi, aqi)
-                    if (air != null) views.setTextColor(R.id.widgetAqi, air.color)
+                    if (air != null) views.setTextColor(R.id.widgetAqi, skin?.readable(air.color) ?: air.color)
                 } else {
                     // Ghi chu dung truoc de neu bi cat thi cat phan AQI
                     val time = SimpleDateFormat("HH:mm dd/MM", Locale.US).format(Date(weather.updatedAt))
@@ -199,7 +200,7 @@ class WeatherWidget : AppWidgetProvider() {
                         line.append(" · ")
                         val start = line.length
                         line.append(aqi)
-                        line.setSpan(ForegroundColorSpan(air.color), start, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        line.setSpan(ForegroundColorSpan(skin?.readable(air.color) ?: air.color), start, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     }
                     views.setTextViewText(R.id.widgetAqi, line)
                 }
