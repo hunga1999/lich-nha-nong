@@ -203,8 +203,14 @@ class GlassDrawable(
         val density = host.resources.displayMetrics.density
         val radius = if (kind == Glass.Kind.BACKDROP) 0f else minOf(Glass.CORNER * density, width / 2, height / 2)
         val window = host.rootView
+        // Tab sap truot vao dang nam han ngoai man hinh: lay nen o cho no se dung lai, khong thi keo soc mep anh
+        val x = when {
+            drawnX >= window.width -> drawnX - window.width
+            drawnX + bounds.width() <= 0 -> drawnX + window.width
+            else -> drawnX
+        }
         shader.setFloatUniform("window", window.width.toFloat(), window.height.toFloat())
-        shader.setFloatUniform("origin", drawnX.toFloat(), drawnY.toFloat())
+        shader.setFloatUniform("origin", x.toFloat(), drawnY.toFloat())
         shader.setFloatUniform("size", width, height)
         shader.setFloatUniform("radius", radius)
         shader.setFloatUniform("density", density)

@@ -1378,6 +1378,8 @@ class MainActivity : ComponentActivity() {
 
         val hours = view.findViewById<LinearLayout>(R.id.detailHours)
         day.hours.forEach { hours.addView(hourView(it, hours)) }
+        // Layout viet chu trang cho nen toi; hop nay khong qua themed() nen phai tu doi mau chu theo nen
+        if (panel != null) Wallpaper.tint(view, ink, skin)
 
         val dialog = AlertDialog.Builder(this).setView(view).create()
         view.findViewById<View>(R.id.detailClose).setOnClickListener { dialog.dismiss() }
