@@ -57,21 +57,21 @@ class Skin(
             true, Art.EDGE, rgb(0xF7F1E3), rgb(0xEFE6D2), rgb(0xE1D3B6), rgb(0xDDD0B6),
             rgb(0x2B2320), rgb(0x6B5E53), rgb(0xB3261E), rgb(0xFFFFFF),
             rgb(0xEFE6D2), rgb(0xE1E8CD), rgb(0x2C3D1C),
-            rgb(0x854A05), rgb(0xB3261E), rgb(0xB3261E), rgb(0x1F6E7A), rgb(0xC2541B),
+            rgb(0x854A05), rgb(0xB3261E), rgb(0xB3261E), rgb(0x1F6E7A), rgb(0x7B2CBF),
             rgb(0x1D6494), rgb(0xC8742C), 14f, true
         )
         val SCENE = Skin(
             false, Art.SHEET, rgb(0x0F2A3A), rgb(0x173849), rgb(0x24495D), rgb(0x2A4C5E),
             rgb(0xFFFFFF), rgb(0xB9CCD6), rgb(0xFFD166), rgb(0x2A2005),
             rgb(0x0F2A3A), rgb(0xFFD166), rgb(0x2A2005),
-            rgb(0xFFD166), rgb(0xFFB38A), rgb(0xFF9C8F), rgb(0x86E0DC), rgb(0xFF9A6B),
+            rgb(0xFFD166), rgb(0xFFB38A), rgb(0xFF9C8F), rgb(0x86E0DC), rgb(0xFF9BDF),
             rgb(0x7FD0F2), rgb(0xFFD166), 18f, false
         )
         val LACQUER = Skin(
             false, Art.FRAME, rgb(0x1C0D0B), rgb(0x2B1511), rgb(0x47221A), rgb(0x4C2820),
             rgb(0xF6E3B8), rgb(0xC4A882), rgb(0xD9A441), rgb(0x2A1208),
             rgb(0x140807), rgb(0x7A1A14), rgb(0xFBECCB),
-            rgb(0xE8B64C), rgb(0xF0805F), rgb(0xFF8E75), rgb(0x9CCFB4), rgb(0xF29A4E),
+            rgb(0xE8B64C), rgb(0xF0805F), rgb(0xFF8E75), rgb(0x9CCFB4), rgb(0xFF9AD5),
             rgb(0x9CC6D4), rgb(0xD9A441), 6f, true
         )
     }

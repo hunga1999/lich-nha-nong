@@ -331,16 +331,9 @@ class CalendarWidget : AppWidgetProvider() {
                             lunarLabel.style(0, StyleSpan(Typeface.BOLD), RelativeSizeSpan(1.2f))
                         }
                         if (marked) {
-                            // Tren o to mau thi cham cung mau voi chu, mau cam se chim vao nen
-                            val base = if (isToday) Wallpaper.todayColor(context) else fill
-                            val dot = when {
-                                base != null && Build.VERSION.SDK_INT >= 31 -> Wallpaper.onFill(base)
-                                isToday -> Color.WHITE
-                                else -> Wallpaper.eventColor(context)
-                            }
                             val start = lunarLabel.length
                             lunarLabel.append(" ●")
-                            lunarLabel.style(start, ForegroundColorSpan(dot), RelativeSizeSpan(0.8f))
+                            lunarLabel.style(start, RelativeSizeSpan(0.8f))
                         }
 
                         cell.setOnClickPendingIntent(R.id.cellRoot, dayClick(context, key))
@@ -356,11 +349,18 @@ class CalendarWidget : AppWidgetProvider() {
                                 if (it.dayOff) Wallpaper.holidayColor(context) else Wallpaper.festivalColor(context)
                             )
                         }
-                        // Hom nay nen xanh dac; ngay dang chon vien trang; ngay can nho vien cam manh
+                        // Ngay can nho: khong nen, so to dam co mau rieng. To nen chi khi nguoi dung chon mau
+                        if (marked) {
+                            cell.setTextViewText(R.id.cellSolar, SpannableStringBuilder("$day").apply {
+                                style(0, StyleSpan(Typeface.BOLD), RelativeSizeSpan(1.15f))
+                            })
+                            cell.setTextColor(R.id.cellSolar, Wallpaper.eventColor(context))
+                            cell.setTextColor(R.id.cellLunar, Wallpaper.eventColor(context))
+                        }
+                        // Hom nay nen xanh dac; ngay dang chon vien trang
                         val background = when {
                             isToday -> R.drawable.ring_today
                             key == picked -> if (light) R.drawable.ring_selected_paper else R.drawable.ring_selected
-                            marked -> R.drawable.ring_event
                             else -> 0
                         }
                         cell.setInt(R.id.cellCircle, "setBackgroundResource", background)

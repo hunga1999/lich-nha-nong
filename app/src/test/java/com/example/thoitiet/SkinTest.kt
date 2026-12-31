@@ -34,6 +34,7 @@ class SkinTest {
                 check("cuoi tuan", skin.weekend, back, 4.5)
                 check("ngay le", skin.holiday, back, 4.5)
                 check("ngay ky niem", skin.festival, back, 4.5)
+                check("ngay can nho", skin.event, back, 4.5)
                 check("mua", skin.rain, back, 4.3)
             }
             // So ngay le nam tren o to mau nhe, chu to va dam

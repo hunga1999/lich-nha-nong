@@ -1127,7 +1127,7 @@ class MainActivity : ComponentActivity() {
             R.id.calWeekday -> Wallpaper.weekdayColor(this)
             R.id.calWeekend -> Wallpaper.weekendColor(this)
             R.id.calToday -> Wallpaper.todayColor(this) ?: Color.parseColor("#5B78E0")
-            R.id.calRemember -> color.takeIf { it != 0 } ?: CalendarTab.EVENT
+            R.id.calRemember -> color.takeIf { it != 0 } ?: Wallpaper.eventColor(this)
             R.id.calMajor -> color.takeIf { it != 0 } ?: Wallpaper.holidayColor(this)
             else -> color.takeIf { it != 0 } ?: Wallpaper.festivalColor(this)
         }
