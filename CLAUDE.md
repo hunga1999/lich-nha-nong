@@ -62,6 +62,6 @@ Các ảnh `lich_*` trong `drawable-nodpi` dùng chung cho lịch bloc và kho h
 2. Tên ở đúng vị trí đó trong `PictureGallery.NAMES`.
 3. Bộ màu trong `PicturePalettes.kt`, tệp này do `tranh-ve/art/g/bang_mau.py` sinh ra (script để ngoài repo).
 
-Hình nền `wall_*` mới không thuộc ngày lễ trong `Wallpaper.presets` cũng cần bộ màu, đặt trong `Palette.holidays` hoặc `PicturePalettes`. `FeatureTest` kiểm tra có đủ bộ màu và đủ số tên (trong đó ghi cứng số phần tử của `Palette.holidays`), nhưng không kiểm tra tên có đặt đúng vị trí hay không. README có ghi số ảnh trong kho (225), nhớ sửa theo.
+Hình nền `wall_*` mới không thuộc ngày lễ trong `Wallpaper.presets` cũng cần bộ màu, đặt trong `Palette.holidays` hoặc `PicturePalettes`. `FeatureTest` kiểm tra có đủ bộ màu và đủ số tên (trong đó ghi cứng số phần tử của `Palette.holidays`), nhưng không kiểm tra tên có đặt đúng vị trí hay không. README có ghi số ảnh trong kho (272), nhớ sửa theo.
 
 Tranh dựng 3D (`lich3_<tên>`, đặt tên "… 3D") là bức thứ hai của cùng nơi đó, thêm vào chứ không thay tranh vẽ `lich_<tên>`. `tranh-ve/art/h/dua_vao.py` lo bước 1 và 2: luôn nối vào cuối mảng để khóa hình nền đang dùng không bị lệch.
