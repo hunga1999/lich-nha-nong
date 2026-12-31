@@ -64,9 +64,10 @@ object LunarCalendar {
 
     private fun compute(day: Int, month: Int, year: Int): LunarDate {
         val dayNumber = julianDay(day, month, year)
-        val k = floor((dayNumber - 2415021.076998695) / SYNODIC_MONTH).toInt()
-        var monthStart = newMoonDay(k + 1)
-        if (monthStart > dayNumber) monthStart = newMoonDay(k)
+        var k = floor((dayNumber - 2415021.076998695) / SYNODIC_MONTH).toInt() + 1
+        var monthStart = newMoonDay(k)
+        // Co khi phai lui hai ky trang: lui mot thi 7/5/2054 va 9/4/2062 ra ngay 0
+        while (monthStart > dayNumber) monthStart = newMoonDay(--k)
 
         var a11 = lunarMonth11(year)
         var b11 = a11
