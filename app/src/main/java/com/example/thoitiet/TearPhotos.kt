@@ -3,7 +3,10 @@ package com.example.thoitiet
 import java.time.LocalDate
 import java.util.Calendar
 
-/** Anh canh Viet Nam cho lich bloc ngay thuong. Moi noi mot anh va di lan luot, nen hai ngay lien nhau khong trung noi. */
+/**
+ * Anh canh Viet Nam cho lich bloc ngay thuong, di lan luot nen hai ngay lien nhau khong trung noi.
+ * Tranh ve lich_* dung truoc, tranh dung 3D lich3_* cua cung noi do noi vao cuoi: vi tri trong mang la khoa hinh nen.
+ */
 internal object TearPhotos {
 
     val ALL = intArrayOf(
@@ -181,6 +184,31 @@ internal object TearPhotos {
         R.drawable.lich_motcot,
         R.drawable.lich_co_to,
         R.drawable.lich_hoa_gao_ben_song,
+        R.drawable.lich3_muine_noon,
+        R.drawable.lich3_halong_noon,
+        R.drawable.lich3_hon_phu_tu,
+        R.drawable.lich3_babe,
+        R.drawable.lich3_mucang_gold_noon,
+        R.drawable.lich3_ho_thac_ba,
+        R.drawable.lich3_ho_tuyen_lam,
+        R.drawable.lich3_nui_coc,
+        R.drawable.lich3_thuyen_nan_non_nuoc,
+        R.drawable.lich3_ho_tri_an,
+        R.drawable.lich3_ho_dau_tieng,
+        R.drawable.lich3_bai_tu_long,
+        R.drawable.lich3_van_long,
+        R.drawable.lich3_trangan_noon,
+        R.drawable.lich3_ho_lak,
+        R.drawable.lich3_vo_ca_hoang_hon,
+        R.drawable.lich3_bien_ho_pleiku,
+        R.drawable.lich3_dam_o_loan,
+        R.drawable.lich3_ho_ta_dung,
+        R.drawable.lich3_chuahuong,
+        R.drawable.lich3_bien_noon,
+        R.drawable.lich3_catba,
+        R.drawable.lich3_na_hang,
+        R.drawable.lich3_rung_thong_ho,
+        R.drawable.lich3_motcot,
     )
 
     fun of(date: Calendar): Int {
