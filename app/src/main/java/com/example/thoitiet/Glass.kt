@@ -318,28 +318,29 @@ class GlassDrawable(
                 float2 n = q.x > 0.0 && q.y > 0.0 ? normalize(q) : (q.x > q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
                 n *= sign(from);
 
-                float bevel = min(14.0 * density, min(half_.x, half_.y));
+                float bevel = min(mix(24.0, 16.0, frost) * density, min(half_.x, half_.y));
                 float edge = clamp(1.0 + d / bevel, 0.0, 1.0);
                 // Be cong manh dan ve phia mep nhu mot thau kinh day
-                float bend = edge * edge * edge * bevel * 1.05;
+                float bend = edge * edge * edge * bevel * mix(1.3, 1.05, frost);
                 float2 at = origin + half_ + from * 0.95;
                 float soft = mix(30.0, 80.0, frost) * density;
                 float2 shift = n * bend;
-                // Giua tam kinh nhoe di de chu khong lan vao hinh, sat mep van trong
-                float haze = max(frost, 0.95 * (1.0 - smoothstep(0.45, 1.0, edge)));
+                // Kinh trong chi nhoe nhe o giua cho chu de doc, sat mep trong han de thay ro doan be cong;
+                // kinh mo nhoe deu nhung van con nhin ra hinh ben duoi
+                float haze = mix(0.45 * (1.0 - smoothstep(0.30, 0.85, edge)), 0.72, frost);
                 half3 c = half3(
                     back(at + shift * 1.07, soft, haze).r,
                     back(at + shift, soft, haze).g,
                     back(at + shift * 0.93, soft, haze).b);
 
                 // Than kinh: lam toi nen cho chu trang noi ro, kinh mo phu them mot lop sua
-                c *= half(mix(0.70, 0.78, frost) - usePhoto * 0.12);
-                c = mix(c, half3(1.0), half(mix(0.02, 0.12, frost) + raised * 0.17));
+                c *= half(mix(0.76, 0.80, frost) - usePhoto * 0.10);
+                c = mix(c, half3(1.0), half(mix(0.03, 0.09, frost) + raised * 0.17));
                 // Phan sang: vien manh, ruc o hai phia doi dien nguon sang
                 float facing = dot(n, normalize(float2(-0.55, -0.83)));
                 float spot = pow(abs(facing), 3.0);
-                float rim = smoothstep(-1.4 * density, -0.2 * density, d);
-                c += half3(half(rim * (0.07 + 0.30 * spot)));
+                float rim = smoothstep(mix(-1.8, -1.4, frost) * density, -0.2 * density, d);
+                c += half3(half(rim * mix(0.10 + 0.50 * spot, 0.07 + 0.30 * spot, frost)));
                 c += half3(half(pow(edge, 4.0) * 0.16 * max(facing, 0.0)));
                 // Bong do ben trong phia doi dien tao do day
                 c *= half(1.0 - 0.16 * edge * edge * max(-facing, 0.0));

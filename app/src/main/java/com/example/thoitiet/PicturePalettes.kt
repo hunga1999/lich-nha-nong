@@ -351,7 +351,7 @@ internal object PicturePalettes {
         put(R.drawable.lich_vuon_cai_mon, 0xD4EBFF, 0xFFDE70, 0xFFBE57, 0xFFAF9E, 0xAAD6FA, 95)
         put(R.drawable.lich_vuon_cau_nha_tranh, 0xFFE9C7, 0xFFDC75, 0xFFAC57, 0xFFA59E, 0xAADEFA, 90)
         put(R.drawable.lich_vuon_dao, 0xFFE0C7, 0xFFD163, 0xFFA861, 0xFF9EA6, 0xAAEAFA, 110)
-        put(R.drawable.lich_vuon_mai, 0xFFF3C7, 0xFFE06C, 0xFFB857, 0xFFB69E, 0xAAD0FA, 110)
+        put(R.drawable.lich_vuon_mai, 0xFFF2C7, 0xFFE06C, 0xFFB857, 0xFFB69E, 0xAAD0FA, 105)
         put(R.drawable.lich_vuon_thanh_long, 0xFFDDC7, 0xFFD066, 0xFFA061, 0xFF9EAB, 0xAAEEFA, 115)
         put(R.drawable.lich_yen_tu, 0xFFE0C7, 0xFFD164, 0xFFA761, 0xFF9EA7, 0xAAEAFA, 110)
         put(R.drawable.wall_sunrise, 0xFFDDC7, 0xFFD066, 0xFFA061, 0xFF9EAB, 0xAAEEFA, 100)

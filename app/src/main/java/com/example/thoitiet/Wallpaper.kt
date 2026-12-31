@@ -581,9 +581,9 @@ internal object SkyArt {
     val DARK = setOf("night", "hoian", "night3d", "hoian3d")
 
     val ANCHOR = mapOf(
-        "tet" to 0.4f, "hungking" to 0.4f, "national" to 0.4f, "midautumn" to 0.52f, "newyear" to 0.45f,
-        "valentine" to 0.36f, "women" to 0.4f, "children" to 0.48f, "vulan" to 0.64f, "teacher" to 0.62f,
-        "christmas" to 0.6f, "blossom" to 0.15f, "blossom3d" to 0.22f, "night" to 0.6f, "sunrise" to 0.62f, "forest" to 0.6f, Wallpaper.PHOTO to 0.4f
+        "tet" to 0.4f, "hungking" to 0.4f, "national" to 0.4f, "midautumn" to 0.42f, "newyear" to 0.45f,
+        "valentine" to 0.36f, "women" to 0.4f, "children" to 0.42f, "vulan" to 0.45f, "teacher" to 0.43f,
+        "christmas" to 0.42f, "blossom" to 0.15f, "blossom3d" to 0.22f, "night" to 0.6f, "sunrise" to 0.62f, "forest" to 0.6f, Wallpaper.PHOTO to 0.4f
     )
 
     fun pick(code: Int, isDay: Boolean, hour: Int, day: Int): String = when {
