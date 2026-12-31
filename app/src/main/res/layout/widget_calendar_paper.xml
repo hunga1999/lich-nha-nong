@@ -23,8 +23,8 @@
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="T4" android:textColor="#6B5E53" android:textSize="11sp" />
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="T5" android:textColor="#6B5E53" android:textSize="11sp" />
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="T6" android:textColor="#6B5E53" android:textSize="11sp" />
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="T7" android:textColor="#B3261E" android:textSize="11sp" />
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="CN" android:textColor="#B3261E" android:textSize="11sp" />
+            <TextView android:id="@+id/calendarSaturday" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="T7" android:textColor="#B3261E" android:textSize="11sp" />
+            <TextView android:id="@+id/calendarSunday" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="CN" android:textColor="#B3261E" android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout android:id="@+id/week0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" />
@@ -34,7 +34,7 @@
         <LinearLayout android:id="@+id/week4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" />
         <LinearLayout android:id="@+id/week5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" />
 
-        <TextView android:id="@+id/calendarReminder" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="2" android:ellipsize="end" android:textColor="#FFFFFF" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:background="@drawable/bg_reminder" android:paddingVertical="3dp" android:paddingHorizontal="8dp" android:visibility="gone" />
+        <TextView android:id="@+id/calendarReminder" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="2" android:ellipsize="end" android:textColor="#FFFFFF" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:background="@drawable/bg_reminder_paper" android:paddingVertical="3dp" android:paddingHorizontal="8dp" android:visibility="gone" />
         <TextView android:id="@+id/calendarUpcoming" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:gravity="center" android:maxLines="2" android:ellipsize="end" android:textColor="#A03E10" android:textSize="12sp" android:background="@drawable/bg_upcoming" android:paddingVertical="2dp" android:paddingHorizontal="8dp" android:visibility="gone" />
         <TextView android:id="@+id/calendarToday" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="1" android:ellipsize="end" android:textColor="#854A05" android:textSize="18sp" android:fontFamily="sans-serif-medium" android:paddingTop="4dp" />
         <TextView android:id="@+id/calendarLucky" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="5" android:textColor="#2B2320" android:textSize="11sp" />

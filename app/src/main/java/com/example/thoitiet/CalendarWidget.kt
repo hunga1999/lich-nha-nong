@@ -127,13 +127,20 @@ class CalendarWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.monthPicker, if (year == 0) View.GONE else View.VISIBLE)
             views.setViewVisibility(R.id.calendarBody, if (year == 0) View.VISIBLE else View.GONE)
             views.setTextViewText(R.id.pickYear, "$year")
+            val skin = Wallpaper.skin(context)
             MONTHS.forEachIndexed { index, id ->
                 val viewing = index + 1 == viewedMonth && year == viewedYear
                 views.setInt(id, "setBackgroundResource", when {
-                    Wallpaper.skin(context)?.light == true -> if (viewing) R.drawable.bg_month_current_paper else R.drawable.bg_month_paper
+                    skin?.light == true -> if (viewing) R.drawable.bg_month_current_paper else R.drawable.bg_month_paper
                     viewing -> R.drawable.bg_month_current
                     else -> R.drawable.bg_month
                 })
+                // Kieu nen toi: o dang xem lay mau nhan cua kieu. Launcher giu lai view cu nen o khac phai tra ve nhu dau
+                if (skin?.light != true && Build.VERSION.SDK_INT >= 31) {
+                    val tint = skin?.accent?.takeIf { viewing }
+                    views.setColorStateList(id, "setBackgroundTintList", tint?.let { ColorStateList.valueOf(it) })
+                    views.setTextColor(id, if (tint != null) skin.onAccent else Color.WHITE)
+                }
                 views.setOnClickPendingIntent(id, PendingIntent.getBroadcast(
                     context, 0,
                     Intent(context, CalendarWidget::class.java).setAction(ACTION_MONTH)
@@ -222,16 +229,22 @@ class CalendarWidget : AppWidgetProvider() {
         }
 
         /** Widget thap (duoi khoang 3 o) thi chi hien mot tuan va loi nhac. Chu he thong to thi can cao hon. */
-        private fun isCompact(context: Context, manager: AppWidgetManager, id: Int): Boolean {
+        private fun isCompact(context: Context, manager: AppWidgetManager, id: Int) = isBelow(context, manager, id, 130)
+
+        /** Du cho ca thang nhung khong du cho them gio hoang dao: thieu cho thi cac tuan de len nhau. */
+        private fun isShort(context: Context, manager: AppWidgetManager, id: Int) = isBelow(context, manager, id, 165)
+
+        private fun isBelow(context: Context, manager: AppWidgetManager, id: Int, half: Int): Boolean {
             // Lay co chu cua he thong: launcher khong theo co chu rieng cua app
             val scale = maxOf(1f, context.applicationContext.resources.configuration.fontScale)
             val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
             // Khoang mot nua chieu cao la chu, phan do gian theo co chu
-            return height > 0 && height < 130 + 130 * scale
+            return height > 0 && height < half + half * scale
         }
 
         private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
             val compact = isCompact(context, manager, id)
+            val short = !compact && isShort(context, manager, id)
             val light = Wallpaper.skin(context)?.light == true
             val views = RemoteViews(context.packageName, if (light) R.layout.widget_calendar_paper else R.layout.widget_calendar)
             val repository = WeatherRepository(context)
@@ -253,6 +266,8 @@ class CalendarWidget : AppWidgetProvider() {
             val weekday = Wallpaper.weekdayColor(context)
             val weekend = Wallpaper.weekendColor(context)
             views.setTextColor(R.id.calendarTitle, accent)
+            views.setTextColor(R.id.calendarSaturday, weekend)
+            views.setTextColor(R.id.calendarSunday, weekend)
             views.setTextColor(R.id.calendarToday, accent)
             views.setTextColor(R.id.calendarLucky, accent)
             views.setTextViewText(R.id.calendarTitle, "Tháng $number, $year ▾")
@@ -277,7 +292,9 @@ class CalendarWidget : AppWidgetProvider() {
 
             val zoom = repository.widgetZoom
             fun RemoteViews.size(view: Int, sp: Float) = setTextViewTextSize(view, TypedValue.COMPLEX_UNIT_SP, sp * zoom)
-            views.size(R.id.calendarTitle, 17f)
+            // Widget hep nhat thi thu tieu de lai cho vua mot dong
+            val width = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+            views.size(R.id.calendarTitle, if (width in 1..289) 14f else 17f)
             views.size(R.id.calendarReminder, 13f)
             views.size(R.id.calendarUpcoming, 12f)
             views.size(R.id.calendarToday, 18f)
@@ -291,7 +308,7 @@ class CalendarWidget : AppWidgetProvider() {
                 if (!used) return@forEachIndexed
                 repeat(7) { column ->
                     val day = rowIndex * 7 + column - blanks + 1
-                    val cell = RemoteViews(context.packageName, if (light) R.layout.widget_cell_paper else R.layout.widget_cell)
+                    var cell = RemoteViews(context.packageName, if (light) R.layout.widget_cell_paper else R.layout.widget_cell)
                     if (day in 1..length) {
                         val date = (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, day) }
                         val lunar = LunarCalendar.convert(day, number, year)
@@ -303,6 +320,10 @@ class CalendarWidget : AppWidgetProvider() {
 
                         val holiday = Holidays.of(date).firstOrNull()
                         val fill = if (isToday) null else Wallpaper.dayFill(context, marked, holiday)
+                        // Bong chu chi hop voi nen tranh; tren o to mau thi lam chu bi nhoe
+                        if (isToday || (fill != null && Build.VERSION.SDK_INT >= 31)) {
+                            cell = RemoteViews(context.packageName, R.layout.widget_cell_paper)
+                        }
 
                         // Mung 1 va ram: to, dam, vang. Ngay can nho: them cham cam
                         val lunarLabel = SpannableStringBuilder(if (lunar.day == 1) "1/${lunar.month}" else "${lunar.day}")
@@ -310,9 +331,16 @@ class CalendarWidget : AppWidgetProvider() {
                             lunarLabel.style(0, StyleSpan(Typeface.BOLD), RelativeSizeSpan(1.2f))
                         }
                         if (marked) {
+                            // Tren o to mau thi cham cung mau voi chu, mau cam se chim vao nen
+                            val base = if (isToday) Wallpaper.todayColor(context) else fill
+                            val dot = when {
+                                base != null && Build.VERSION.SDK_INT >= 31 -> Wallpaper.onFill(base)
+                                isToday -> Color.WHITE
+                                else -> Wallpaper.eventColor(context)
+                            }
                             val start = lunarLabel.length
                             lunarLabel.append(" ●")
-                            lunarLabel.style(start, ForegroundColorSpan(fill?.let { Wallpaper.onFill(it) } ?: Wallpaper.eventColor(context)), RelativeSizeSpan(0.8f))
+                            lunarLabel.style(start, ForegroundColorSpan(dot), RelativeSizeSpan(0.8f))
                         }
 
                         cell.setOnClickPendingIntent(R.id.cellRoot, dayClick(context, key))
@@ -363,7 +391,7 @@ class CalendarWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.calendarToday, "$prefix: ${lunarShown.day} tháng ${lunarShown.month}$leap")
 
             views.setTextViewText(R.id.calendarLucky, luckyText(context, shown, picked))
-            views.setViewVisibility(R.id.calendarLucky, if (compact) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.calendarLucky, if (compact || short) View.GONE else View.VISIBLE)
 
             // Hom nay mot khoi dam, sap toi mot khoi nhat hon; xem ngay khac thi chi nhung gi cua ngay do
             val todayLines: List<String>
@@ -376,6 +404,9 @@ class CalendarWidget : AppWidgetProvider() {
                 todayLines = events.filter { LunarRules.matches(shown, it) }.map { "🔔 ${it.title}" }
                 laterLines = emptyList()
             }
+            // Lich thap ma co loi nhac thi nhuong cho cho cac tuan; ngay am da co trong o
+            val crowded = short && picked == null && (todayLines.isNotEmpty() || laterLines.isNotEmpty())
+            views.setViewVisibility(R.id.calendarToday, if (crowded) View.GONE else View.VISIBLE)
             listOf(R.id.calendarReminder to todayLines, R.id.calendarUpcoming to laterLines).forEach { (id, lines) ->
                 views.setViewVisibility(id, if (lines.isEmpty()) View.GONE else View.VISIBLE)
                 views.setTextViewText(id, lines.joinToString("\n"))
