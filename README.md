@@ -19,6 +19,7 @@ App có ba tab ở cuối màn hình.
 ### Lịch
 
 - Lịch tháng dương kèm âm lịch, giờ hoàng đạo, ngày lễ Việt Nam
+- Nhật thực, nguyệt thực nhìn thấy ở nơi bạn đứng và các trận mưa sao băng lớn, có báo trước
 - Thêm ngày cần nhớ theo âm hoặc dương lịch, lặp hằng năm hoặc chỉ một lần
 - Gợi ý nhanh: Giỗ, Sinh nhật, Ngày cưới, Hẹn
 - Tạo nhắc nhanh: chạm vào ngày rồi bấm "Tạo nhắc", hoặc giữ tay vào ngày
@@ -29,13 +30,14 @@ App có ba tab ở cuối màn hình.
 - Nhiệt độ, cảm giác, độ ẩm, gió, chất lượng không khí
 - Dự báo 24 giờ (biểu đồ nhiệt độ và khả năng mưa) và 7 ngày
 - Âm lịch, tiết khí hiện tại và ngày sang tiết kế tiếp
+- Hiệu ứng trời như thật: mưa, sấm sét, bão, tuyết, sương, nắng, sao, cầu vồng; mặt trời và trăng chạy theo giờ, trăng đúng pha từng ngày
 
 ### Cài đặt
 
 - **Thông báo:** báo sắp mưa, bản tin buổi sáng, nhắc mùng 1, rằm và ngày cần nhớ
 - **Giao diện:** 6 kiểu: giấy dó, toàn cảnh, sơn mài, bình thường, kính trong, kính mờ
 - **Cỡ chữ:** nhỏ, vừa, lớn, chỉnh riêng cho app và widget
-- **Hình nền:** theo thời tiết, hình có sẵn, kho 348 tranh Việt Nam (vẽ và dựng 3D), ngẫu nhiên mỗi ngày hoặc ảnh của bạn; màu chữ đổi theo ảnh
+- **Hình nền:** theo thời tiết, hình có sẵn, kho 348 tranh Việt Nam (vẽ và dựng 3D), ngẫu nhiên mỗi ngày hoặc ảnh của bạn; màu chữ đổi theo ảnh, tranh tự đổi cảnh ngày và đêm
 - **Màu chữ:** chạm vào ô màu có sẵn, hoặc pha bằng vòng tròn màu, ARGB, mã `#AARRGGBB`
 - **Hiệu ứng chữ:** bóng, phát sáng, chuyển sắc
 - **Màu lịch:** ngày thường, cuối tuần, vòng hôm nay, nền ngày lễ và ngày cần nhớ
