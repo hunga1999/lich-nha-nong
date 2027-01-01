@@ -13,13 +13,19 @@ internal class Scene(
     val name: String, val code: Int, val temp: Int, val wind: Int = 8, val gust: Int = wind * 3 / 2,
     val rain: Int = 0, val hour: Int = 10, val wet: Boolean = false, val lunarDay: Int? = null,
     val humidity: Int = if (rain > 0) 92 else 65, val month: Int? = null, val error: String? = null, val real: Boolean = false,
-    val fast: Boolean = false,
+    val fast: Boolean = false, val monthly: Boolean = false,
+    /** Do lech va ban kinh cua dia che; chay qua het trong 40 giay. */
+    val shade: Eclipse.Shade? = null,
 )
 
 /** Tra ve JSON dung dang Open-Meteo, de app doc va ve nhu du lieu that. */
 internal object MockApi {
     val SCENES = listOf(
         Scene("Một ngày trôi nhanh", 0, 26, lunarDay = 15, fast = true),
+        Scene("Trăng cả tháng trôi nhanh", 0, 22, monthly = true),
+        Scene("Nhật thực toàn phần", 0, 27, hour = 10, shade = Eclipse.Shade(true, 2.3f, 0f, 1.04f)),
+        Scene("Nhật thực một phần", 0, 27, hour = 15, shade = Eclipse.Shade(true, 2.3f, 0.7f, 0.96f)),
+        Scene("Nguyệt thực toàn phần (bấm Ban đêm)", 0, 22, lunarDay = 15, shade = Eclipse.Shade(false, 4.4f, 0.5f, 2.69f)),
         Scene("Nắng đẹp", 0, 28),
         Scene("Nắng gắt 39°", 0, 39),
         Scene("Nắng sớm", 0, 25, hour = 7),
@@ -57,8 +63,13 @@ internal object MockApi {
 
     fun use(scene: Scene, night: Boolean) {
         val fake = !scene.real && scene.error == null
-        Testing.hour = if (!fake || scene.fast) null else if (night) NIGHT_HOUR else scene.hour
+        Testing.hour = if (!fake || scene.fast || scene.monthly) null else if (night) NIGHT_HOUR else scene.hour
         Testing.fast = if (scene.fast) System.currentTimeMillis() else null
+        Testing.monthly = if (scene.monthly) System.currentTimeMillis() else null
+        val began = System.currentTimeMillis()
+        Testing.shade = scene.shade?.let { s ->
+            { s.copy(x = s.x * (1 - 2 * ((System.currentTimeMillis() - began) % 40_000) / 40_000f)) }
+        }
         Testing.lunarDay = scene.lunarDay
         Testing.month = scene.month
         Testing.api = if (scene.real) null else { url -> answer(url, scene, night) }

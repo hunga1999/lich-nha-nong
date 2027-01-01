@@ -185,4 +185,25 @@ class SkinTest {
             assertEquals(before, after, 0.001f)
         }
     }
+
+    @Test
+    fun moonFollowsTheRiseAndSetOfTheForecast() {
+        // So that cua Ha Noi: ram 24/12/2026, va 30/12 den 1/1 co ngay trang khong moc
+        val full = listOf(MoonDay("17:36", "06:36", 0.506f), MoonDay("18:47", "07:39", 0.545f))
+        assertTrue(Sky.moon(full, 12 * 60) == null)
+        assertTrue(Sky.moon(full, 17 * 60 + 40)!!.path < 0.02f)
+        assertEquals(0.5f, Sky.moon(full, 24 * 60)!!.path, 0.05f)
+        // Rang sang: trang moc tu hom qua van con tren troi, gan lan
+        assertTrue(Sky.moon(full, 5 * 60)!!.path > 0.8f)
+        assertEquals(1f, Sky.lit(Sky.moon(full, 20 * 60)!!.phase), 0.02f)
+        val waning = listOf(MoonDay("23:54", "11:15", 0.73f), MoonDay(null, "11:49", 0.764f), MoonDay("00:48", "12:24", 0.796f))
+        assertTrue(Sky.moon(waning, 23 * 60) == null)
+        assertTrue(Sky.moon(waning, 23 * 60 + 58) != null)
+        assertTrue(Sky.moon(waning, 24 * 60 + 23 * 60) == null)
+        assertTrue(Sky.moon(waning, 48 * 60 + 60)!!.path < 0.05f)
+        // Hom nay khong moc, khong lan som: dau danh sach la ngay trang chua moc
+        assertTrue(Sky.moon(listOf(MoonDay("00:48", "12:24", 0.796f)), 30) == null)
+        // Qua trang moi thi pha quay ve 0, khong am
+        assertTrue(Sky.moon(listOf(MoonDay("06:07", "16:59", 0.999f), MoonDay("06:53", "17:53", 0.011f)), 16 * 60)!!.phase < 0.01f)
+    }
 }

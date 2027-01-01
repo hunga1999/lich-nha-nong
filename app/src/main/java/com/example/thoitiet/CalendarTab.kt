@@ -488,15 +488,27 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
         root.findViewById<View>(R.id.goToday).visibility =
             if (chosen == today && today.startsWith("%04d-%02d".format(Locale.US, year, number))) View.GONE else View.VISIBLE
         renderDetail(events, formatter)
-        renderHolidays(holidayLines)
+        val sky = skyEvents(year, number - 1).map { "${it.date.get(Calendar.DAY_OF_MONTH)}/$number  ·  ${it.line}" }
+        renderHolidays(holidayLines, sky)
         renderEvents(events.size)
     }
 
+    /** Nhat thuc, nguyet thuc, sao bang cua mot thang, tinh mot lan; chua biet noi xem thi lay Ha Noi. */
+    private fun skyEvents(year: Int, number: Int): List<SkyEvents.Entry> {
+        val (lat, lon) = repository.savedLocation() ?: (21.0285 to 105.8542)
+        val key = listOf(year, number, lat, lon)
+        skyMonth?.let { if (it.first == key) return it.second }
+        val first = Calendar.getInstance().apply { clear(); set(year, number, 1) }
+        return SkyEvents.from(first, first.getActualMaximum(Calendar.DAY_OF_MONTH), lat, lon).also { skyMonth = key to it }
+    }
+    private var skyMonth: Pair<List<Any>, List<SkyEvents.Entry>>? = null
+
     /** Danh sach ngay le cua thang dang xem. */
-    private fun renderHolidays(lines: List<String>) {
+    private fun renderHolidays(holidays: List<String>, sky: List<String>) {
         val view = root.findViewById<TextView>(R.id.monthHolidays)
+        val lines = holidays + sky
         view.visibility = if (lines.isEmpty()) View.GONE else View.VISIBLE
-        view.text = headed("Ngày lễ trong tháng", lines.joinToString("\n"), 1.1f)
+        view.text = headed(if (sky.isEmpty()) "Ngày lễ trong tháng" else "Ngày lễ và hiện tượng trong tháng", lines.joinToString("\n"), 1.1f)
     }
 
     /** Dong dau dam lam tieu de, phan con lai chu thuong. */
@@ -531,6 +543,9 @@ class CalendarTab(private val root: View, private val repository: WeatherReposit
 
         val lines = mutableListOf(lunar.full)
         Holidays.names(selected)?.let { lines += "🎉 $it" }
+        val shown = selected
+        skyEvents(shown.get(Calendar.YEAR), shown.get(Calendar.MONTH))
+            .filter { it.date.get(Calendar.DAY_OF_MONTH) == day }.forEach { lines += it.line }
         events.filter { LunarRules.matches(selected, it) }.forEach { lines += "⭕ ${it.title}" }
         // Ngay nam trong du bao thi kem thoi tiet
         val key = formatter.format(selected.time)

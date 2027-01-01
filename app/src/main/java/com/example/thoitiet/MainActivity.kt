@@ -1017,7 +1017,23 @@ class MainActivity : ComponentActivity() {
 
     // Hinh nen dem thuong da co trang san
     private fun skyOf(weather: Weather?) = weather?.let {
-        Sky.now(it, if (skin == null && Wallpaper.effective(this) == Wallpaper.AUTO) Testing.lunarDay ?: LunarCalendar.today().day else 0)
+        // Nen mau tron thi luon ve duoc mat troi, mat trang; nen tranh thi phai co bau troi
+        val open = skin == null && Wallpaper.current(this)?.sky != false
+        Sky.now(it, if (open) Testing.lunarDay ?: LunarCalendar.today().day else 0, disc = open && Wallpaper.effective(this) != Wallpaper.PHOTO).let(::eclipsed)
+    }
+
+    /** Dang co nhat thuc, nguyet thuc ma troi quang thi ve len mat troi, mat trang. */
+    private fun eclipsed(sky: Sky): Sky {
+        val solar = sky.sun != null && sky.effect == Sky.Effect.SUN
+        if (!solar && sky.moon == null) return sky
+        val test = Testing.shade
+        val shade = if (test != null) test() else {
+            val (lat, lon) = place?.let { it.lat to it.lon } ?: repository.savedLocation() ?: return sky
+            Eclipse.look(System.currentTimeMillis(), lat, lon, solar)
+        }
+        if (shade == null || shade.solar != solar) return sky
+        // Dang che thi ve ca dia mat troi tren nen tranh, khong thi chang thay gi
+        return sky.copy(shade = shade, sun = sky.sun?.copy(disc = sky.sun.disc || skin == null && Wallpaper.effective(this) == Wallpaper.PHOTO))
     }
 
     /** Dat tranh va hieu ung troi cho ca ba tab. */

@@ -76,7 +76,10 @@ internal class SkyShader(private val density: Float) {
         shader.setFloatUniform("strike", strike?.flash ?: 0f, strike?.bolt ?: 0f, strike?.x ?: 0f, strike?.seed ?: 0f)
         // Trang chi ve khi nen la mau tron; tranh dem thuong da co trang san
         val moon = sky.moon
-        shader.setFloatUniform("moon", moon?.phase ?: -1f, moon?.path ?: 0f, moon?.let { Sky.lit(it.phase) } ?: 0f)
+        shader.setFloatUniform("moon", moon?.phase ?: -1f, moon?.path ?: 0f, moon?.let { Sky.lit(it.phase) * (1 - 0.94f * (sky.shade?.cover ?: 0f)) } ?: 0f)
+        val shade = sky.shade
+        shader.setFloatUniform("shade", shade?.x ?: 0f, -(shade?.y ?: 0f), shade?.r ?: 0f, if (shade == null) 0f else if (shade.solar) 1f else 2f)
+        shader.setFloatUniform("hidden", shade?.cover ?: 0f)
         canvas.save()
         canvas.translate(area.left, area.top)
         canvas.drawRect(0f, 0f, area.width(), area.height(), paint)
@@ -101,6 +104,8 @@ internal class SkyShader(private val density: Float) {
             uniform float full;
             uniform float4 sunny;
             uniform float disc;
+            uniform float4 shade;
+            uniform float hidden;
             uniform float night;
             uniform float4 tint;
             uniform float4 strike;
@@ -486,7 +491,11 @@ internal class SkyShader(private val density: Float) {
                 // Quang sang do hoi am va bui: ruc sat mat troi, giam rat nhanh roi loang rong ra ca vom troi
                 float halo = 0.50 * exp(-r / 24.0) + 0.27 * exp(-r / 90.0) + mix(0.26, 0.17, low) * exp(-r / 340.0);
                 halo += low * 0.20 * exp(-abs(d.y) / 120.0) * exp(-abs(d.x) / 420.0);
-                float4 o = over(float4(0.0), c, halo * open);
+                float eaten = abs(shade.w - 1.0) < 0.5 ? hidden : 0.0;
+                open *= 1.0 - 0.94 * eaten;
+                // Nhat thuc che gan het thi troi toi sam lai nhu chap toi
+                float4 o = over(float4(0.0), float3(0.015, 0.03, 0.09), 0.80 * eaten * eaten * eaten);
+                o = over(o, c, halo * open);
                 float2 way = d / r;
                 if (cloud > 0.0) {
                     // Chum tia chi co khi nang lot qua ke may, xoe ra tu mat troi va troi cham theo may
@@ -494,7 +503,22 @@ internal class SkyShader(private val density: Float) {
                     float beam = smoothstep(0.50, 0.78, ray) * smoothstep(26.0, 130.0, r) * exp(-r / 300.0);
                     o = over(o, c, beam * 0.30 * cloud * open);
                 }
-                if (disc > 0.0) {
+                if (disc > 0.0 && shade.w > 0.5) {
+                    // Nhin nhu qua kinh loc: thay ro vien mat troi va vet khuyet do mat trang che
+                    float R = 22.0;
+                    float2 q = d / R;
+                    float l = length(q);
+                    float m = length(q - shade.xy);
+                    float away = smoothstep(-0.03, 0.03, m - shade.z);
+                    float whole = smoothstep(0.985, 1.0, eaten) * step(1.0, shade.z);
+                    // Che kin thi hien vanh nhat hoa trang ngoc voi cac dai sang toe ra
+                    float2 dir = q / max(l, 0.001);
+                    float plume = 0.55 + 0.9 * noise(dir * 3.0 + 5.0) * noise(dir * 7.0 + float2(time * 0.02, 1.0)) + 0.25 * abs(dir.x);
+                    float corona = exp(-max(l - 1.0, 0.0) * (2.1 / plume)) * away;
+                    o = over(o, float3(0.93, 0.96, 1.0), (0.85 * corona + 0.25 * exp(-l * 0.55)) * whole * disc);
+                    o = over(o, float3(0.01, 0.015, 0.04), (1.0 - away) * 0.92 * whole * disc);
+                    o = over(o, mix(float3(1.0, 0.93, 0.70), float3(1.0, 0.72, 0.38), low), (1.0 - smoothstep(0.96, 1.04, l)) * away * disc);
+                } else if (disc > 0.0) {
                     // Nguon sang qua manh nen mat thay quang chay trang, khong thay ro vien; luc thap moi hien tron dia
                     float R = mix(13.0, 17.0, low);
                     float3 core = mix(float3(1.0), float3(1.0, 0.86, 0.62), low);
@@ -557,7 +581,7 @@ internal class SkyShader(private val density: Float) {
                 // Sao chi hien o cho troi toi, khong nam de len nui, nha, may sang trong tranh
                 float seen = dot(haze(u), float3(0.30, 0.59, 0.11));
                 float dark = 1.0 - smoothstep(0.26, 0.50, seen);
-                float dim = moon.x < 0.0 ? 1.0 : 1.0 - 0.72 * moon.z;
+                float dim = moon.x < 0.0 ? 1.0 : 0.70 - 0.54 * moon.z;
                 float band = (u.x - size.x * 0.25) * 0.55 + (u.y - size.y * 0.16) * 0.83;
                 float milk = exp(-band * band / 5200.0) * smoothstep(0.34, 0.78, fbm(u / 58.0)) * (1.0 - 0.6 * smoothstep(0.5, 0.7, fbm(u / 30.0 + 40.0)));
                 o = over(o, float3(0.70, 0.76, 0.95), milk * 0.20 * high * dark * dim * edge);
@@ -598,20 +622,26 @@ internal class SkyShader(private val density: Float) {
                     float2 d = (u - at) / R;
                     float l = length(d);
                     float3 glow = float3(0.86, 0.90, 1.0);
-                    o = over(o, glow, moon.z * (0.30 * exp(-max(l - 1.0, 0.0) * 1.1) + 0.13 * exp(-max(l - 1.0, 0.0) * 0.28)) * step(1.0, l) * rise);
+                    o = over(o, glow, moon.z * (0.46 * exp(-max(l - 1.0, 0.0) * 1.1) + 0.20 * exp(-max(l - 1.0, 0.0) * 0.28)) * rise);
                     // Ram thi sang ca vung troi, trang khuyet thi gan nhu khong
-                    o = over(o, glow, moon.z * moon.z * 0.20 * exp(-l * 0.16) * rise);
+                    o = over(o, glow, moon.z * moon.z * 0.24 * exp(-l * 0.16) * rise);
                     if (l < 1.05) {
                         float2 q = float2(d.x * 0.94 + d.y * 0.34, d.y * 0.94 - d.x * 0.34);
                         float z = sqrt(max(1.0 - l * l, 0.0));
                         float turn = moon.x * 6.2832;
                         float light = smoothstep(-0.03, 0.16, q.x * sin(turn) - z * cos(turn));
                         float sea = smoothstep(0.42, 0.66, fbm(q * 1.7 + 8.0));
-                        // Diu hon trang that mot chut de chu trang di ngang qua van doc duoc
-                        float3 c = float3(0.84, 0.825, 0.785) * (0.80 + 0.28 * fbm(q * 7.0)) * (1.0 - 0.30 * sea) * (0.72 + 0.28 * z);
+                        float3 c = min(float3(1.10, 1.08, 1.02) * (0.88 + 0.22 * fbm(q * 7.0)) * (1.0 - 0.20 * sea) * (0.86 + 0.14 * z), float3(1.0));
+                        if (shade.w > 1.5) {
+                            // Bong trai dat an dan vao; anh sang be cong qua khi quyen nhuom phan do thanh mau dong
+                            float deep = length(d - shade.xy) / shade.z;
+                            float inside = 1.0 - smoothstep(0.93, 1.03, deep);
+                            float3 copper = mix(float3(0.50, 0.17, 0.08), float3(0.86, 0.42, 0.22), smoothstep(0.0, 1.0, deep));
+                            c = mix(c, c * copper, inside);
+                        }
                         float disc = 1.0 - smoothstep(0.97, 1.03, l);
-                        // Phan toi van hoi thay nho anh sang tu trai dat hat len
-                        o = over(o, c * mix(0.10, 1.0, light), disc * mix(0.34, 1.0, light) * rise);
+                        // Chi ve phan duoc chieu sang; phan toi trong suot, thay troi phia sau nhu nhin that
+                        o = over(o, c, disc * light * rise);
                     }
                 }
                 return o;

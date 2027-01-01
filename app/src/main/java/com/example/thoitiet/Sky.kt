@@ -28,6 +28,8 @@ internal data class Sky(
     /** Troi nom 0..1: hoi nuoc dong thanh giot tren kinh du khong mua. */
     val damp: Float = 0f,
     val sun: Sun? = null,
+    /** Dang co nhat thuc hoac nguyet thuc. */
+    val shade: Eclipse.Shade? = null,
 ) {
     /** Thu tu nay cung la so hieu ung trong [SkyShader]. */
     enum class Effect { NONE, SUN, STARS, RAIN, STORM, FOG, SNOW, CLOUDS, RAINBOW }
@@ -87,7 +89,7 @@ internal data class Sky(
         )
 
         /** Troi luc nay theo thoi tiet [weather]; du bao da het han thi khong co hieu ung. */
-        fun now(weather: Weather, lunarDay: Int = 0, at: Calendar = clock(weather)): Sky {
+        fun now(weather: Weather, lunarDay: Int = 0, at: Calendar = clock(weather), disc: Boolean = false): Sky {
             val hour = at.get(Calendar.HOUR_OF_DAY)
             val today = weather.days.firstOrNull()
             val low = today != null && lowSun("$hour:${at.get(Calendar.MINUTE)}", today.sunrise, today.sunset)
@@ -95,8 +97,10 @@ internal data class Sky(
             if (weather.expired) return Sky(Effect.NONE, false, sky.light)
             return sky.copy(
                 sun = if (sky.effect == Effect.SUN || sky.effect == Effect.RAINBOW)
-                    Sun(sunPath("$hour:${at.get(Calendar.MINUTE)}", today?.sunrise, today?.sunset), cloud(weather.code), lunarDay > 0) else null,
-                moon = sky.moon?.let { moon(lunarDay, hour + at.get(Calendar.MINUTE) / 60f) },
+                    Sun(sunPath("$hour:${at.get(Calendar.MINUTE)}", today?.sunrise, today?.sunset), cloud(weather.code), disc) else null,
+                moon = if (sky.effect != Effect.STARS || lunarDay == 0) null
+                    else if (weather.moons.isNotEmpty()) moon(weather.moons, hour * 60 + at.get(Calendar.MINUTE))
+                    else moon(lunarDay, hour + at.get(Calendar.MINUTE) / 60f),
                 frost = frost(weather.temp),
                 damp = if (isWet(weather.code) || sky.snow > 0) 0f else damp(weather.temp, weather.humidity, at.get(Calendar.MONTH) + 1),
             )
@@ -173,6 +177,31 @@ internal data class Sky(
         }
 
         /** Trang moi len dinh luc 12 gio trua, moi ngay am tre them chung 49 phut; o tren troi khoang 12 tieng. */
+        /**
+         * Trang luc nay theo gio moc, gio lan cua API; [days] bat dau tu hom nay, [minute] la so phut tu 0 gio.
+         * Trang hay moc hom truoc lan hom sau nen phai xep cac lan moc, lan thanh mot day roi moi tim.
+         */
+        fun moon(days: List<MoonDay>, minute: Int): Moon? {
+            val rises = days.mapIndexedNotNull { i, day -> day.rise?.let(::minutes)?.plus(i * DAY) }
+            val sets = days.mapIndexedNotNull { i, day -> day.set?.let(::minutes)?.plus(i * DAY) }
+            val nextSet = sets.firstOrNull { it > minute }
+            val rise = rises.lastOrNull { it <= minute }
+                // Moc tu hom qua, khong co trong du lieu
+                ?: nextSet?.takeIf { set -> sets.none { it <= minute } && rises.none { it < set } }?.let { it - MOON_UP }
+                ?: return null
+            if (sets.any { it in (rise + 1)..minute }) return null
+            val set = nextSet ?: (rise + MOON_UP)
+            val noon = ((minute - DAY / 2f) / DAY)
+            val day = noon.toInt().coerceIn(0, days.lastIndex)
+            val phase = ((days[day].phase + (noon - day) / 29.53f) % 1 + 1) % 1
+            return Moon(phase, ((minute - rise) / (set - rise).toFloat()).coerceIn(0f, 1f))
+        }
+
+        private const val DAY = 24 * 60
+        /** Trang o tren troi trung binh khoang 12 tieng 25 phut. */
+        private const val MOON_UP = 745
+
+        /** Khong co so cua API thi tinh gan dung theo ngay am. */
         fun moon(lunarDay: Int, hour: Int) = moon(lunarDay, hour + 0.5f)
 
         fun moon(lunarDay: Int, hour: Float): Moon? {

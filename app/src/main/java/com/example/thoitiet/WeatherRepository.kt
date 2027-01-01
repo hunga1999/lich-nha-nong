@@ -28,6 +28,8 @@ data class Day(
     val feelsMax: Int, val wind: Int, val uv: Int, val sunrise: String, val sunset: String,
     val hours: List<Hour>,
 )
+/** Gio trang moc, lan trong ngay "HH:mm" (co ngay khong moc hoac khong lan) va pha luc giua trua, 0.5 la ram. */
+data class MoonDay(val rise: String?, val set: String?, val phase: Float)
 data class Weather(
     val place: String,
     val updatedAt: Long,
@@ -46,6 +48,8 @@ data class Weather(
     val justRained: Boolean = false,
     /** Gio giat km/h luc do; 0 neu du lieu cu khong co hoac so do da cu. */
     val gust: Int = 0,
+    /** Trang tu hom nay tro di; rong neu du lieu do ban cu luu. */
+    val moons: List<MoonDay> = emptyList(),
 ) {
     /** Du bao da luu khong con ngay gio nao tu hien tai tro di. */
     val expired: Boolean get() = days.isEmpty() || hours.isEmpty()
@@ -275,7 +279,7 @@ class WeatherRepository(private val context: Context) {
             "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
             ",relative_humidity_2m,apparent_temperature,wind_speed_10m" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-            ",apparent_temperature_max,wind_speed_10m_max,uv_index_max,sunrise,sunset" +
+            ",apparent_temperature_max,wind_speed_10m_max,uv_index_max,sunrise,sunset,moonrise,moonset,moon_phase" +
             "&timezone=auto&forecast_days=10" // 10 ngay: mat mang vai hom van du 7 ngay toi
 
     private fun downloadAir(lat: Double, lon: Double): String? = runCatching {
@@ -372,6 +376,12 @@ class WeatherRepository(private val context: Context) {
             )
         }
 
+        val phases = daily.optJSONArray("moon_phase")
+        fun moonTime(name: String, index: Int) = daily.optJSONArray(name)?.takeUnless { it.isNull(index) }?.optString(index)?.takeLast(5)
+        val moons = if (phases == null) emptyList() else (0 until dates.length())
+            .filter { dates.getString(it) >= today && !phases.isNull(it) }
+            .map { MoonDay(moonTime("moonrise", it), moonTime("moonset", it), phases.getDouble(it).toFloat()) }
+
         // So do cu qua thi thay bang du bao cua gio nay
         val forecast = now - updatedAt > STALE
         val hourNow = if (forecast) hours.firstOrNull() else null
@@ -393,6 +403,7 @@ class WeatherRepository(private val context: Context) {
             isDay = hourNow?.isDay ?: (current.getInt("is_day") == 1),
             hours = hours,
             days = days,
+            moons = moons,
             isForecast = forecast,
             gust = if (forecast) 0 else current.optDouble("wind_gusts_10m", 0.0).let { if (it.isNaN()) 0 else it.roundToInt() },
             justRained = !Sky.isWet(code) && before.any { Sky.isWet(it.second.code) },

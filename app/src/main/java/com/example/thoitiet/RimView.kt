@@ -97,7 +97,7 @@ class RimView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
             Sky.Effect.RAINBOW -> 0.8f
             Sky.Effect.STARS -> sky.moon?.let { 0.15f + 0.55f * Sky.lit(it.phase) } ?: 0f
             else -> 0f
-        }
+        } * (1 - 0.95f * (sky?.shade?.cover ?: 0f))
         if (shine == 0f) return
         fun tone(alpha: Int) = alpha shl 24 or color
         glow.shader = RadialGradient(0f, 0f, 84f, intArrayOf(tone(0xF0), tone(0x60), tone(0)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)

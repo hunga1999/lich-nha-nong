@@ -66,8 +66,10 @@ Test là JUnit 4 chạy trên JVM, không có Robolectric, nên chỉ thử đư
 - `SkyWidget` vẽ một khung hình đứng yên của cùng hiệu ứng lên nền `WeatherWidget`, cũng có hai đường vẽ; dông thì chọn đúng lúc có tia sét.
 - Bản máy tính và bản web lấy shader từ `SkyShader.kt` bằng script `tools/sinh-du-lieu.mjs` của bản máy tính. Sửa shader xong phải chạy lại script đó; script thay theo chuỗi trong `main` nên đổi tên hàm hay điều kiện ở đó thì sửa cả script.
 - Open-Meteo không có mã bão nên bão suy từ sức gió (`Sky.gale`). Cầu vồng chỉ hiện khi vừa tạnh mưa (`Weather.justRained`), có nắng và mặt trời còn thấp.
-- Mặt trời (`Sky.Sun`) và trăng (`Sky.Moon`) đi từ trái sang phải theo giờ mọc, lặn; `MainActivity.skyTick` tính lại mỗi phút khi app đang mở. Ngày hay đêm trong app lấy theo `Sky.isDay`. Chùm tia nắng chỉ có khi trời có mây.
-- Đĩa mặt trời và trăng chỉ vẽ khi nền là màu trơn, vì tranh đêm thường đã có trăng.
+- Mặt trời (`Sky.Sun`) và trăng (`Sky.Moon`) đi từ trái sang phải theo giờ mọc, lặn và pha trăng của Open-Meteo (dữ liệu cũ chưa có trăng thì tính theo ngày âm); `MainActivity.skyTick` tính lại mỗi phút khi app đang mở. Ngày hay đêm trong app lấy theo `Sky.isDay`. Chùm tia nắng chỉ có khi trời có mây.
+- Mặt trời và trăng thật chỉ vẽ khi nền là màu trơn hoặc tranh có bầu trời (`Wallpaper.Picture.sky`); hình ngày lễ và kiểu có `Skin` thì không.
+- Nền tranh tự hợp với buổi (`Wallpaper.suit`, `Relight`): xóa mặt trời, mặt trăng vẽ sẵn theo bảng `PictureLights.ALL`, tranh ngày đổi thành cảnh đêm khi trời tối và ngược lại với `PictureLights.DARK`. Thêm tranh có mặt trời, trăng hoặc tranh cảnh đêm thì thêm vào hai bảng đó. Ảnh của người dùng giữ nguyên.
+- Nhật thực, nguyệt thực tính trong máy (`Eclipse`, không cần mạng), cùng mưa sao băng hiện trong lịch và thông báo qua `SkyEvents`.
 - Thử các loại trời: `assembleThu` ra app riêng "Thử thời tiết" (`com.example.thoitiet.thu`, mã ở `app/src/thu`), có nút "Thử trời" để chọn cảnh. `MockApi` trả JSON dạng Open-Meteo qua móc `Testing` trong `WeatherRepository.download`; app chính không bao giờ đặt `Testing`. Lời nhắc và giờ trên màn hình vẫn theo giờ thật.
 
 **Lời nhắc.** `Advice.today` chọn câu theo dự báo và theo buổi (`NiceDays.slot`: sáng, trưa, chiều, tối). Số cao nhất, thấp nhất là của cả ngày, nên câu nóng, lạnh sau buổi sáng còn phải xét nhiệt độ hiện tại.

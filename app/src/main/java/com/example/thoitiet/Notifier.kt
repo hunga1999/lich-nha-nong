@@ -33,6 +33,7 @@ object Notifier {
     private const val ADVICE_ID = 10
     private const val AIR_ID = 20
     private const val LUNAR_ID = 21
+    private const val SKY_ID = 30
     private const val REMINDER_ID = 100
     private const val SUMMARY = 1000
     private const val MAX_REMINDERS = 10
@@ -155,6 +156,15 @@ object Notifier {
             }
         }
 
+        // Nhat thuc, nguyet thuc, sao bang: tinh trong may nen khong doi co mang
+        if (repository.morningNews && state.getString("sky", null) != today) {
+            val (lat, lon) = repository.savedLocation() ?: (21.0285 to 105.8542)
+            val notes = SkyEvents.notes(calendar, weather, lat, lon)
+                .mapIndexed { index, (title, text) -> Note(SKY_ID + index, title, text, R.drawable.tab_calendar) }
+            send("sky", notes, 5)
+            state.edit { putString("sky", today) }
+        }
+
         // Nhac ngay am: du lieu nam trong may, sau gio da chon ma hom nay chua gui thi gui
         if (repository.lunarReminder && state.getString("lunar", null) != today) {
             send("lunar", reminderNotes(lines), 10)
@@ -167,6 +177,7 @@ object Notifier {
         context.getSharedPreferences("notify", Context.MODE_PRIVATE).edit {
             remove("morning")
             remove("lunar")
+            remove("sky")
             remove("rang")
         }
     }
@@ -180,6 +191,7 @@ object Notifier {
         val name = when (channel) {
             "rain" -> "Cảnh báo sắp mưa"
             "morning" -> "Bản tin buổi sáng"
+            "sky" -> "Nhật thực, nguyệt thực, sao băng"
             else -> "Nhắc ngày cần nhớ"
         }
         manager.createNotificationChannel(

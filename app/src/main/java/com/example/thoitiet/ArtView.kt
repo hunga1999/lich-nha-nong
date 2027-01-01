@@ -209,11 +209,18 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
             }
             Sky.Effect.SUN -> {
                 // Chi khi co may troi ngang thi nang moi luc dam luc nhat
-                glow.alpha = (225 - 90 * (sky.sun?.cloud ?: 0f) * (0.5f + 0.5f * sin(time * 0.25f))).toInt()
+                val cover = sky.shade?.cover ?: 0f
+                if (cover > 0) canvas.drawColor(Color.argb((190 * cover * cover * cover).toInt(), 4, 8, 22))
+                glow.alpha = ((225 - 90 * (sky.sun?.cloud ?: 0f) * (0.5f + 0.5f * sin(time * 0.25f))) * (1 - 0.9f * cover)).toInt()
                 canvas.drawRect(area, glow)
                 sky.sun?.takeIf { it.disc && skin == null }?.let {
                     dot.color = ColorUtils.blendARGB(0xFFFFFFFF.toInt(), 0xFFFFDB9E.toInt(), it.low)
-                    canvas.drawCircle(area.left + w * it.x, area.top + h * it.y, 15 * density, dot)
+                    val r = (if (sky.shade == null) 15 else 22) * density
+                    val disc = Path().apply { addCircle(area.left + w * it.x, area.top + h * it.y, r, Path.Direction.CW) }
+                    sky.shade?.let { s ->
+                        disc.op(Path().apply { addCircle(area.left + w * it.x + s.x * r, area.top + h * it.y - s.y * r, s.r * r, Path.Direction.CW) }, Path.Op.DIFFERENCE)
+                    }
+                    canvas.drawPath(disc, dot)
                 }
             }
             Sky.Effect.STARS -> repeat(if (sky.moon == null) 38 else 38 - (26 * Sky.lit(sky.moon.phase)).toInt()) {
@@ -261,19 +268,17 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
                 canvas.restore()
             }
         }
-        sky.moon?.let { if (skin == null) moon(canvas, it) }
+        sky.moon?.let { if (skin == null) moon(canvas, it, sky.shade) }
         return true
     }
 
-    /** Trang cho may khong chay duoc shader: dia toi roi phan sang theo pha. */
-    private fun moon(canvas: Canvas, moon: Sky.Moon) {
+    /** Trang cho may khong chay duoc shader: chi phan sang theo pha. */
+    private fun moon(canvas: Canvas, moon: Sky.Moon, shade: Eclipse.Shade?) {
         val r = 24 * density
         val x = area.left + area.width() * moon.x
         val y = area.top + area.height() * moon.y
         dot.color = Color.argb((60 * Sky.lit(moon.phase)).toInt(), 220, 230, 255)
         canvas.drawCircle(x, y, r * 1.6f, dot)
-        dot.color = 0x30202838
-        canvas.drawCircle(x, y, r, dot)
         // Nua dia sang cong hoac tru nua elip o duong ranh sang toi
         val bulge = cos(moon.phase * 2 * PI.toFloat()) * r
         val right = moon.phase < 0.5f
@@ -282,6 +287,12 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         lit.op(oval, if (bulge > 0) Path.Op.DIFFERENCE else Path.Op.UNION)
         dot.color = 0xFFF5F0E0.toInt()
         canvas.drawPath(lit, dot)
+        // Phan nam trong bong trai dat thanh mau dong
+        if (shade != null) {
+            lit.op(Path().apply { addCircle(x + shade.x * r, y - shade.y * r, shade.r * r, Path.Direction.CW) }, Path.Op.INTERSECT)
+            dot.color = 0xF0A04A2A.toInt()
+            canvas.drawPath(lit, dot)
+        }
     }
 
     /** Dat canh phia sau kinh trung khop voi hinh dang thay. */

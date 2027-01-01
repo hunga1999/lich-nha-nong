@@ -98,7 +98,7 @@ object Wallpaper {
     )
 
     /** Ban ro va ban lam nhoe san (cho kinh mo). */
-    class Picture(val sharp: Bitmap, val soft: Bitmap)
+    class Picture(val sharp: Bitmap, val soft: Bitmap, val sky: Boolean)
 
     private var cached: Pair<String, Picture>? = null
 
@@ -189,7 +189,9 @@ object Wallpaper {
             cached = null // tra bo nho anh
             return null
         }
-        cached?.let { if (it.first == key) return it.second }
+        val night = key != PHOTO && key !in holidayKeys && isNight(context)
+        val stamp = "$key:$night"
+        cached?.let { if (it.first == stamp) return it.second }
         // Giai ma thang ra anh sua duoc de khong phai giu hai ban cung luc
         val options = BitmapFactory.Options().apply {
             inScaled = false
@@ -203,6 +205,7 @@ object Wallpaper {
         } ?: return null
         // Phu toi nhe de chu trang luon doc duoc; anh nguoi dung co the rat sang nen toi hon
         val sharp = editable(source)
+        val sky = suit(sharp, key, night)
         Canvas(sharp).apply {
             val dim = when {
                 key == PHOTO -> 90
@@ -219,8 +222,31 @@ object Wallpaper {
             )
             drawRect(0f, 0f, sharp.width.toFloat(), sharp.height * 0.45f, shade)
         }
-        return Picture(sharp, blur(sharp)).also { cached = key to it }
+        return Picture(sharp, blur(sharp), sky).also { cached = stamp to it }
     }
+
+    /**
+     * Cho tranh hop voi buoi nay: bo mat troi, mat trang ve san, canh ngay ma dang dem thi doi thanh canh dem va nguoc lai.
+     * Anh cua nguoi dung va hinh ngay le thi giu nguyen. Tra ve tranh co bau troi de ve mat troi, mat trang that khong.
+     */
+    private fun suit(bitmap: Bitmap, key: String, night: Boolean): Boolean {
+        if (key in holidayKeys) return false
+        val width = bitmap.width
+        val pixels = IntArray(width * bitmap.height).also { bitmap.getPixels(it, 0, width, 0, 0, width, bitmap.height) }
+        val relight = Relight(pixels, width, bitmap.height)
+        if (key == PHOTO) return relight.hasSky(false) || relight.hasSky(true)
+        val id = pictureId(key)
+        val dark = id in PictureLights.DARK
+        val sky = relight.hasSky(dark)
+        PictureLights.ALL[id]?.let { (x, y, r) -> relight.erase(x * width / 1000f, y * width / 1000f, r * width / 1000f) }
+        if (night != dark) relight.turn(night)
+        bitmap.setPixels(pixels, 0, width, 0, 0, width, bitmap.height)
+        return sky
+    }
+
+    /** Dang la ban dem o noi dang o; chua co thoi tiet thi theo dong ho. */
+    private fun isNight(context: Context) =
+        !(WeatherRepository(context).latest()?.let { Sky.isDay(it) } ?: (Testing.clock().get(Calendar.HOUR_OF_DAY) in 6..17))
 
     /** Tranh nguyen ban (khong phu toi) cho ba kieu nen dac, kem do sang phan dau de chon mau thanh trang thai. */
     class Art(val key: String, val bitmap: Bitmap, val anchor: Float, val relight: Boolean, val topLight: Float)
@@ -333,7 +359,7 @@ object Wallpaper {
             installedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
         }
         val photo = if (key == PHOTO) photoFile(context).lastModified() else 0L
-        val stamp = "$key:$installedAt:$photo"
+        val stamp = "$key:$installedAt:$photo:${isNight(context)}"
         cachedColors?.let { if (it.stamp == stamp) return it }
         val store = prefs(context)
         if (store.getString("colorStamp", null) == stamp) {
