@@ -26,12 +26,15 @@ class ThuApp : Application(), Application.ActivityLifecycleCallbacks {
         val weather = getSharedPreferences("weather", MODE_PRIVATE)
         if (!weather.contains("lat")) weather.edit {
             // San mot noi de mo len la xem duoc, va tat thong bao de khong lan voi app chinh
-            putString("json", MockApi.forecast(MockApi.SCENES[0], false))
             putString("place", "Hà Nội")
             putString("lat", "21.0285")
             putString("lon", "105.8542")
-            putLong("updatedAt", System.currentTimeMillis())
             listOf("rainAlert", "morningNews", "lunarReminder").forEach { putBoolean(it, false) }
+        }
+        // Du lieu gia cua lan truoc da cu gio, dung lai cho dung gio nay
+        if (!scene.real && scene.error == null) weather.edit {
+            putString("json", MockApi.forecast(scene, night))
+            putLong("updatedAt", System.currentTimeMillis())
         }
         // Hinh ngay le che mat canh dang thu; muon xem thi bat lai trong Cai dat
         val wallpaper = getSharedPreferences("wallpaper", MODE_PRIVATE)
@@ -87,7 +90,20 @@ class ThuApp : Application(), Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
-    override fun onActivityResumed(activity: Activity) = Unit
+    /** De chup hinh ma khong cham man hinh: am start ... --ei tab 1 --ez chart true */
+    override fun onActivityResumed(activity: Activity) {
+        val tab = activity.intent.getIntExtra("tab", -1)
+        if (activity !is MainActivity || tab < 0) return
+        activity.intent.removeExtra("tab")
+        val root = activity.findViewById<android.view.View>(R.id.root)
+        root.postDelayed({
+            root.findViewById<android.view.View>(intArrayOf(R.id.tabCalendar, R.id.tabWeather, R.id.tabSettings)[tab]).performClick()
+            if (activity.intent.getBooleanExtra("chart", false)) root.postDelayed({
+                val chart = root.findViewById<android.view.View>(R.id.chart)
+                chart.requestRectangleOnScreen(android.graphics.Rect(0, 0, chart.width, chart.height + (150 * resources.displayMetrics.density).toInt()), true)
+            }, 700)
+        }, 500)
+    }
     override fun onActivityPaused(activity: Activity) = Unit
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit

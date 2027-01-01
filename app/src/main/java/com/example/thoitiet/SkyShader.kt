@@ -59,11 +59,17 @@ internal class SkyShader(private val density: Float) {
         shader.setFloatUniform("time", time)
         shader.setFloatUniform("kind", sky.effect.ordinal.toFloat())
         shader.setFloatUniform("rain", sky.rain)
+        shader.setFloatUniform("snow", sky.snow)
+        shader.setFloatUniform("frost", sky.frost)
+        shader.setFloatUniform("damp", sky.damp)
+        shader.setFloatUniform("lean", Tilt.x)
         shader.setFloatUniform("wet", if (sky.wet) 1f else 0f)
         shader.setFloatUniform("tilt", (sky.wind / 60f).coerceIn(0.03f, 1.5f))
         shader.setFloatUniform("gale", sky.gale)
         shader.setFloatUniform("full", if (full) 1f else 0f)
-        shader.setFloatUniform("warm", if (sky.light == Sky.Light.WARM) 1f else 0f)
+        val sun = sky.sun
+        shader.setFloatUniform("sunny", sun?.x ?: 0.88f, sun?.y ?: 0f, sun?.low ?: 0f, sun?.cloud ?: 0f)
+        shader.setFloatUniform("disc", if (sun?.disc == true && full) sun.risen else 0f)
         shader.setFloatUniform("night", if (sky.light == Sky.Light.NIGHT) 1f else 0f)
         shader.setFloatUniform("tint", tint)
         val strike = if (sky.effect == Sky.Effect.STORM) Sky.lightning(time) else null
@@ -86,10 +92,15 @@ internal class SkyShader(private val density: Float) {
             uniform float kind;
             uniform float rain;
             uniform float wet;
+            uniform float snow;
+            uniform float frost;
+            uniform float damp;
+            uniform float lean;
             uniform float tilt;
             uniform float gale;
             uniform float full;
-            uniform float warm;
+            uniform float4 sunny;
+            uniform float disc;
             uniform float night;
             uniform float4 tint;
             uniform float4 strike;
@@ -173,7 +184,9 @@ internal class SkyShader(private val density: Float) {
             float4 runner(float2 u, float2 cell, float amount, float salt) {
                 float column = floor(u.x / cell.x);
                 float seed = hash(float2(column, salt));
-                float run = time * (0.09 + 0.17 * seed) + seed * 40.0;
+                // Moi giot luc nhanh luc cham khac nhau nhung khong bao gio chay nguoc len
+                float pace = time + 1.5 * sin(time * 0.37 + seed * 31.0) + 0.9 * sin(time * 0.83 + seed * 17.0);
+                float run = pace * (0.09 + 0.17 * seed) * (rain > 0.0 ? 0.75 + 0.5 * rain : 0.45) + seed * 40.0;
                 float beat = 6.2832 * (2.0 + floor(seed * 2.0));
                 run += -sin(run * beat) / beat * 0.97 - sin(run * 6.2832) / 6.2832 * 0.5;
                 float y = u.y / cell.y - run;
@@ -208,7 +221,7 @@ internal class SkyShader(private val density: Float) {
             // Mua roi ben ngoai: vet dai do mat (va ong kinh) nhin hat roi nhanh
             float streaks(float2 u, float gap, float len, float speed, float amount, float salt) {
                 // Gio giat tung con lam man mua nga nghieng
-                u.x += u.y * tilt * (1.0 + gale * (0.16 * sin(time * 0.9) + 0.09 * sin(time * 2.3 + 1.0)));
+                u.x += u.y * tilt * (0.85 + 0.30 * noise(float2(time * 0.6, salt)) + gale * (0.16 * sin(time * 0.9) + 0.09 * sin(time * 2.3 + 1.0)));
                 float column = floor(u.x / gap);
                 float seed = hash(float2(column, salt));
                 float y = (u.y - time * speed * (0.85 + 0.3 * seed)) / (len * 5.0) + seed * 37.0;
@@ -264,16 +277,18 @@ internal class SkyShader(private val density: Float) {
                 float4 o = float4(0.0);
                 float3 sky = haze(u);
                 // Mua xa thi mo nhu man suong, mua gan thi thua va ro
-                float veil = rain * 0.26 * (0.65 + 0.7 * fbm(float2(u.x / 150.0 + time * 0.12, u.y / 420.0 - time * 0.5)));
+                float veil = (0.05 + rain * 0.27) * (0.65 + 0.7 * fbm(float2(u.x / 150.0 + time * 0.12, u.y / 420.0 - time * 0.5)));
                 float3 pale = mix(sky, mix(float3(0.74, 0.80, 0.85), float3(0.20, 0.25, 0.34), night), 0.55);
                 // Bao thi troi sam lai
                 o = over(o, sky * 0.42 + float3(0.02, 0.03, 0.04), gale * 0.42 * edge);
                 o = over(o, pale, veil * edge);
-                float far = streaks(u, 5.0, 15.0, 620.0, 0.30 + 0.45 * rain, 1.0);
-                float mid = streaks(u, 11.0, 30.0, 880.0, 0.22 + 0.42 * rain, 2.0);
-                float near = streaks(u, 27.0, 58.0, 1250.0, 0.10 + 0.36 * rain + 0.3 * gale, 3.0);
+                // Mua phun chi co hat nho roi cham; mua cang to hat cang lon, dai va nhanh
+                float fast = mix(0.55, 1.15, rain);
+                float far = streaks(u, 5.0, 15.0 * mix(0.45, 1.2, rain), 620.0 * fast, 0.16 + 0.62 * rain, 1.0);
+                float mid = streaks(u, 11.0, 30.0 * mix(0.6, 1.2, rain), 880.0 * fast, 0.90 * max(rain - 0.18, 0.0), 2.0);
+                float near = streaks(u, 27.0, 58.0 * mix(0.7, 1.25, rain), 1250.0 * fast, 1.10 * max(rain - 0.45, 0.0) + 0.3 * gale, 3.0);
                 float3 drops = mix(sky, float3(0.90, 0.95, 1.0), mix(0.72, 0.48, night));
-                o = over(o, drops, (far * 0.20 + mid * 0.30 + near * 0.36) * (0.55 + 0.45 * rain) * (1.0 + 0.9 * gale) * edge);
+                o = over(o, drops, (far * 0.20 + mid * 0.30 + near * 0.36) * (0.60 + 0.65 * rain) * (1.0 + 0.9 * gale) * edge);
                 if (gale > 0.0) {
                     // Man nuoc trang bi gio quat ngang thanh tung dot
                     float2 q = float2(u.x + u.y * tilt * 0.7 + time * mix(260.0, 520.0, gale), u.y * 1.6);
@@ -293,25 +308,85 @@ internal class SkyShader(private val density: Float) {
             }
 
             float4 pane(float4 o, float2 u, float edge) {
-                float power = max(rain, wet * 0.42);
+                float power = max(max(rain, wet * 0.42), damp * 0.30);
                 float falling = step(0.01, rain);
                 // Gio manh day dong nuoc tren kinh xien theo
-                float2 g = u + float2(u.y * gale * 0.42, 0.0);
-                float4 a = runner(g, float2(46.0, 250.0), (0.22 + 0.58 * rain) * max(falling, 0.45), 11.0);
-                float4 b = runner(g + float2(19.0, 0.0), float2(33.0, 170.0), (0.14 + 0.52 * rain) * max(falling, 0.35), 23.0);
+                float2 g = u + float2(u.y * (gale * 0.42 - lean * 0.5), 0.0);
+                float4 a = runner(g, float2(46.0, 250.0), falling > 0.5 ? 0.02 + 0.84 * rain * rain : 0.10, 11.0);
+                float4 b = runner(g + float2(19.0, 0.0), float2(33.0, 170.0), falling > 0.5 ? 0.03 + 0.66 * rain * rain : 0.06, 23.0);
                 float clear = max(a.w, b.w);
                 // Hoi nuoc mong tren mat kinh, giot chay qua thi lau sach
                 float mist = falling * (0.22 + 0.24 * rain) * (0.75 + 0.5 * noise(u / 60.0));
+                // Nom: hoi nuoc phu loang lo ca tam kinh, day hon o duoi thap
+                if (damp > 0.0) mist = max(mist, damp * (0.30 + 0.55 * fbm(u / 110.0 + 3.0)) * mix(0.75, 1.0, u.y / size.y));
                 float3 soft = haze(u);
+                if (rain > 0.72) {
+                    // Mua rat to: nuoc trai thanh mang chay lien tuc, canh phia sau gon song
+                    float film = smoothstep(0.72, 1.0, rain);
+                    float2 q = float2(g.x / 34.0, g.y / 120.0 - time * 1.5);
+                    float wave = noise(q) * 0.65 + noise(q * 2.3 + 5.0) * 0.35 - 0.5;
+                    float side = noise(q + float2(0.12, 0.0)) * 0.65 + noise(q * 2.3 + float2(5.28, 5.0)) * 0.35 - 0.5;
+                    float3 c = scene(u + float2((side - wave) * 260.0, wave * 46.0)) + 0.9 * max(wave - side, 0.0);
+                    o = over(o, c, film * (0.34 + 1.3 * abs(wave)) * edge);
+                }
                 o = over(o, soft * 0.94 + 0.05 * (1.0 - night), mist * (1.0 - clear) * edge);
                 // Mang nuoc con lai tren vet chay bat sang nhe
                 o = over(o, float3(0.92, 0.96, 1.0), clear * clear * mix(0.13, 0.07, night) * edge);
                 float3 drop = keep(a.xyz, b.xyz);
                 float free = 1.0 - smoothstep(0.02, 0.3, clear);
-                drop = keep(drop, beads(u, 27.0, 0.16 + 0.44 * power, 31.0) * float3(1.0, 1.0, free));
-                drop = keep(drop, beads(u + 7.0, 13.0, 0.14 + 0.40 * power, 47.0) * float3(1.0, 1.0, free));
-                drop = keep(drop, beads(u + 3.0, 6.5, 0.10 + 0.40 * power, 59.0) * float3(1.0, 1.0, free * 0.8));
+                drop = keep(drop, beads(u, 27.0, 0.74 * max(power - 0.12, 0.0), 31.0) * float3(1.0, 1.0, free));
+                drop = keep(drop, beads(u + 7.0, 13.0, 0.06 + 0.52 * power, 47.0) * float3(1.0, 1.0, free));
+                drop = keep(drop, beads(u + 3.0, 6.5, 0.20 + 0.30 * power + 0.35 * damp, 59.0) * float3(1.0, 1.0, free * 0.8));
                 if (drop.z > 0.01) o = over(o, glassDrop(u, drop, strike.x), drop.z * edge * 0.94);
+                return o;
+            }
+
+            // Troi lanh: suong gia ket tinh tu mep kinh vao, canh nhanh nhu duong xi
+            float4 rime(float4 o, float2 u, float edge) {
+                float2 near = min(u, size - u);
+                float e = min(near.x, near.y * 1.6);
+                float reach = min(mix(5.0, 40.0, frost), min(size.x, size.y) * 0.12);
+                // Giua man hinh khong bao gio co suong, khoi tinh cho nhe may
+                if (e > reach * 1.8) return o;
+                float grow = 1.0 - smoothstep(0.0, reach, e + (fbm(u / 38.0) - 0.5) * reach * 1.5);
+                grow *= edge;
+                if (grow <= 0.0) return o;
+                float2 bend = float2(noise(u / 17.0), noise(u / 17.0 + 9.0)) * 9.0;
+                float2 q = u + bend;
+                float needles = 0.0;
+                for (int i = 0; i < 3; i++) {
+                    float turn = 0.35 + float(i) * 1.0472;
+                    float2 r = float2(q.x * cos(turn) + q.y * sin(turn), q.y * cos(turn) - q.x * sin(turn));
+                    needles = max(needles, (1.0 - smoothstep(0.03, 0.16, abs(noise(float2(r.x / 26.0, r.y / 3.4) + float(i) * 13.0) - 0.5))));
+                }
+                float spark = step(0.985, hash(floor(u / 1.6))) * (0.5 + 0.5 * sin(time * 1.7 + hash(floor(u / 1.6) + 4.0) * 40.0));
+                float3 c = mix(float3(0.90, 0.95, 1.0), float3(0.55, 0.64, 0.80), night);
+                o = over(o, mix(haze(u), c, 0.45), grow * 0.40 * frost);
+                return over(o, c, grow * (0.12 + 0.55 * needles + spark) * mix(0.35, 0.70, frost));
+            }
+
+            // Bong tuyet dap vao kinh: con nguyen canh mot luc roi tan thanh giot nuoc
+            float4 landed(float4 o, float2 u, float edge) {
+                float cell = mix(92.0, 58.0, snow);
+                float2 id = floor(u / cell);
+                float age = time * (0.05 + 0.04 * hash(id + 3.0)) + hash(id + 7.0);
+                float life = fract(age);
+                float2 key = id + floor(age) * 5.3;
+                if (hash(key + 2.0) > mix(0.22, 0.72, snow)) return o;
+                float2 d = (u / cell - id - 0.5 - (hash2(key) - 0.5) * 0.6) * cell;
+                float big = hash(key + 8.0);
+                float r = mix(4.0, 9.0, big);
+                float l = length(d);
+                float turn = abs(mod(atan(d.y, d.x) + big * 6.3, 1.0472) - 0.5236);
+                float2 arm = float2(l * cos(turn), l * sin(turn));
+                float star = (1.0 - smoothstep(0.35, 0.95, arm.y)) * (1.0 - smoothstep(r - 0.8, r, arm.x));
+                // Hai cap nhanh con tren moi canh
+                float twig = abs(arm.y - abs(fract(arm.x / (r * 0.42)) - 0.15) * 2.2);
+                star = max(star, (1.0 - smoothstep(0.3, 0.9, twig)) * step(r * 0.35, arm.x) * (1.0 - smoothstep(r * 0.80, r * 0.95, arm.x)) * 0.8);
+                float whole = smoothstep(0.0, 0.04, life) * (1.0 - smoothstep(0.30, 0.55, life));
+                o = over(o, mix(float3(1.0), float3(0.75, 0.82, 0.95), night), star * whole * 0.92 * edge);
+                float3 drop = bead(d, r * 0.5 * smoothstep(0.34, 0.60, life) * (1.0 - smoothstep(0.94, 1.0, life)), big);
+                if (drop.z > 0.01) o = over(o, glassDrop(u, drop, 0.0), drop.z * 0.9 * edge);
                 return o;
             }
 
@@ -342,21 +417,23 @@ internal class SkyShader(private val density: Float) {
                 return o;
             }
 
-            float4 snow(float2 u, float edge) {
+            float4 snowfall(float2 u, float edge) {
                 float4 o = float4(0.0);
-                o = over(o, mix(float3(0.88, 0.91, 0.95), float3(0.30, 0.35, 0.46), night), 0.14 * edge);
+                o = over(o, mix(float3(0.88, 0.91, 0.95), float3(0.30, 0.35, 0.46), night), mix(0.03, 0.34, snow) * (0.7 + 0.6 * noise(u / 110.0 + float2(time * 0.08, -time * 0.12))) * edge);
                 for (int i = 0; i < 7; i++) {
                     float k = float(i) / 6.0;
                     float cell = mix(15.0, 120.0, k * k);
                     // Bong gan roi nhanh va dat gio nhieu hon bong xa
                     float2 p = u;
                     p.x += time * min(tilt, 0.9) * mix(40.0, 170.0, k) + sin(time * 0.35 + k * 9.0) * mix(4.0, 16.0, k);
-                    p.y -= time * mix(17.0, 78.0, k);
+                    // Xoay gio lam tung dam bong dat qua dat lai khong deu
+                    p.x += (noise(float2(u.y / 130.0 + time * 0.22, k * 7.0 + time * 0.13)) - 0.5) * mix(14.0, 60.0, k) * (0.6 + 0.8 * snow);
+                    p.y -= time * mix(17.0, 78.0, k) * mix(0.8, 1.25, snow);
                     float2 id = floor(p / cell);
                     float2 key = id + float(i) * 19.0;
-                    if (hash(key + 8.0) > 0.62) continue;
+                    if (hash(key + 8.0) > mix(0.13, 0.86, snow)) continue;
                     float big = hash(key + 5.0);
-                    float r = mix(0.8, 6.5, k * k) * (0.7 + 0.6 * big);
+                    float r = mix(0.8, 6.5, k * k) * (0.7 + 0.6 * big) * mix(0.75, 1.20, snow);
                     float2 center = 0.5 + (hash2(key) - 0.5) * 0.45;
                     center.x += 0.16 * sin(time * (0.7 + big) + big * 6.3);
                     float2 d = (p / cell - id - center) * cell;
@@ -398,20 +475,35 @@ internal class SkyShader(private val density: Float) {
             }
 
             float4 sun(float2 u, float edge) {
-                float2 d = u - float2(size.x * 0.88, 0.0);
-                float r = length(d);
-                float reach = min(size.x * 0.95, 640.0);
-                float3 c = mix(float3(1.0, 0.953, 0.769), float3(1.0, 0.76, 0.478), warm);
-                float x = clamp(r / reach, 0.0, 1.0);
-                float halo = x < 0.4 ? mix(0.55, 0.18, x / 0.4) : mix(0.18, 0.0, (x - 0.4) / 0.6);
-                halo *= 0.90 + 0.10 * sin(time * 0.7);
-                // Tia nang xuyen qua may: dai ngan, dam nhat khac nhau va doi rat cham
-                float turn = atan(max(d.y, 0.0), d.x);
-                float ray = noise(float2(turn * 7.0 + time * 0.05, 1.0)) * noise(float2(turn * 17.0 - time * 0.07, 5.0));
-                float far = min(size.y * 0.8, reach * 1.5);
-                float beam = smoothstep(0.18, 0.62, ray) * (1.0 - smoothstep(0.1, 1.0, r / far)) * smoothstep(8.0, 70.0, r);
-                float4 o = over(float4(0.0), c, halo + beam * 0.26);
-                // Bui li ti lo lung bat nang
+                float2 d = u - sunny.xy * size;
+                float r = max(length(d), 0.001);
+                float low = sunny.z;
+                float cloud = sunny.w;
+                // Cang thap anh sang xanh cang bi khong khi tan mat, con lai vang cam
+                float3 c = mix(float3(1.0, 0.975, 0.90), float3(1.0, 0.64, 0.32), low);
+                // May troi ngang thi nang tu tu diu xuong roi sang lai; troi quang thi sang deu
+                float open = 1.0 - cloud * 0.62 * smoothstep(0.35, 0.75, noise(float2(time * 0.07, 2.0)));
+                // Quang sang do hoi am va bui: ruc sat mat troi, giam rat nhanh roi loang rong ra ca vom troi
+                float halo = 0.50 * exp(-r / 24.0) + 0.27 * exp(-r / 90.0) + mix(0.26, 0.17, low) * exp(-r / 340.0);
+                halo += low * 0.20 * exp(-abs(d.y) / 120.0) * exp(-abs(d.x) / 420.0);
+                float4 o = over(float4(0.0), c, halo * open);
+                float2 way = d / r;
+                if (cloud > 0.0) {
+                    // Chum tia chi co khi nang lot qua ke may, xoe ra tu mat troi va troi cham theo may
+                    float ray = noise(way * 5.0 + float2(time * 0.03, 1.0)) * 0.62 + noise(way * 12.0 - float2(time * 0.04, 7.0)) * 0.38;
+                    float beam = smoothstep(0.50, 0.78, ray) * smoothstep(26.0, 130.0, r) * exp(-r / 300.0);
+                    o = over(o, c, beam * 0.30 * cloud * open);
+                }
+                if (disc > 0.0) {
+                    // Nguon sang qua manh nen mat thay quang chay trang, khong thay ro vien; luc thap moi hien tron dia
+                    float R = mix(13.0, 17.0, low);
+                    float3 core = mix(float3(1.0), float3(1.0, 0.86, 0.62), low);
+                    float turn = atan(d.y, d.x);
+                    float spike = pow(abs(cos(turn * 3.0 + 0.3)), 46.0) * exp(-r / 34.0) * (1.0 - 0.75 * low);
+                    o = over(o, core, spike * 0.50 * open * disc);
+                    o = over(o, core, (1.0 - smoothstep(R - mix(7.0, 1.2, low), R + mix(6.0, 1.0, low), r)) * mix(1.0, 0.86, low) * mix(1.0, open, 0.5) * disc);
+                }
+                // Bui chi loe len khi gan huong nang
                 for (int i = 0; i < 2; i++) {
                     float k = float(i);
                     float cell = 74.0 + 50.0 * k;
@@ -419,8 +511,8 @@ internal class SkyShader(private val density: Float) {
                     float2 id = floor(p / cell);
                     float2 at = (p / cell - id - 0.5 - (hash2(id + k * 31.0) - 0.5) * 0.7) * cell;
                     float blink = 0.5 + 0.5 * sin(time * 0.9 + hash(id) * 40.0);
-                    float s = 0.8 + 1.4 * hash(id + 3.0);
-                    o = over(o, float3(1.0, 0.97, 0.86), (1.0 - smoothstep(s * 0.3, s * 1.5, length(at))) * blink * 0.55 * (1.0 - smoothstep(0.2, 0.9, r / far)));
+                    float s = 0.7 + 1.0 * hash(id + 3.0);
+                    o = over(o, c, (1.0 - smoothstep(s * 0.3, s * 1.5, length(at))) * blink * 0.42 * exp(-r / 210.0) * open);
                 }
                 return o * edge;
             }
@@ -465,7 +557,7 @@ internal class SkyShader(private val density: Float) {
                 // Sao chi hien o cho troi toi, khong nam de len nui, nha, may sang trong tranh
                 float seen = dot(haze(u), float3(0.30, 0.59, 0.11));
                 float dark = 1.0 - smoothstep(0.26, 0.50, seen);
-                float dim = moon.x < 0.0 ? 1.0 : 1.0 - 0.45 * moon.z;
+                float dim = moon.x < 0.0 ? 1.0 : 1.0 - 0.72 * moon.z;
                 float band = (u.x - size.x * 0.25) * 0.55 + (u.y - size.y * 0.16) * 0.83;
                 float milk = exp(-band * band / 5200.0) * smoothstep(0.34, 0.78, fbm(u / 58.0)) * (1.0 - 0.6 * smoothstep(0.5, 0.7, fbm(u / 30.0 + 40.0)));
                 o = over(o, float3(0.70, 0.76, 0.95), milk * 0.20 * high * dark * dim * edge);
@@ -500,22 +592,26 @@ internal class SkyShader(private val density: Float) {
                     o = over(o, float3(0.94, 0.97, 1.0), tail * sin(age / 0.9 * 3.1416) * dark * edge);
                 }
                 if (moon.x >= 0.0 && full > 0.5) {
-                    float2 at = float2(size.x * (0.64 + 0.27 * moon.y), size.y * (0.155 - 0.085 * sin(moon.y * 3.1416)));
-                    float R = 19.0;
+                    float rise = edge * clamp(min(moon.y, 1.0 - moon.y) / 0.02, 0.0, 1.0);
+                    float2 at = float2(size.x * (0.10 + 0.80 * moon.y), size.y * (0.165 - 0.085 * sin(moon.y * 3.1416)));
+                    float R = 29.0;
                     float2 d = (u - at) / R;
                     float l = length(d);
                     float3 glow = float3(0.86, 0.90, 1.0);
-                    o = over(o, glow, moon.z * (0.30 * exp(-max(l - 1.0, 0.0) * 1.1) + 0.13 * exp(-max(l - 1.0, 0.0) * 0.28)) * step(1.0, l) * edge);
+                    o = over(o, glow, moon.z * (0.30 * exp(-max(l - 1.0, 0.0) * 1.1) + 0.13 * exp(-max(l - 1.0, 0.0) * 0.28)) * step(1.0, l) * rise);
+                    // Ram thi sang ca vung troi, trang khuyet thi gan nhu khong
+                    o = over(o, glow, moon.z * moon.z * 0.20 * exp(-l * 0.16) * rise);
                     if (l < 1.05) {
                         float2 q = float2(d.x * 0.94 + d.y * 0.34, d.y * 0.94 - d.x * 0.34);
                         float z = sqrt(max(1.0 - l * l, 0.0));
                         float turn = moon.x * 6.2832;
                         float light = smoothstep(-0.03, 0.16, q.x * sin(turn) - z * cos(turn));
                         float sea = smoothstep(0.42, 0.66, fbm(q * 1.7 + 8.0));
-                        float3 c = float3(0.97, 0.95, 0.90) * (0.80 + 0.28 * fbm(q * 7.0)) * (1.0 - 0.30 * sea) * (0.72 + 0.28 * z);
+                        // Diu hon trang that mot chut de chu trang di ngang qua van doc duoc
+                        float3 c = float3(0.84, 0.825, 0.785) * (0.80 + 0.28 * fbm(q * 7.0)) * (1.0 - 0.30 * sea) * (0.72 + 0.28 * z);
                         float disc = 1.0 - smoothstep(0.97, 1.03, l);
                         // Phan toi van hoi thay nho anh sang tu trai dat hat len
-                        o = over(o, c * mix(0.16, 1.0, light), disc * mix(0.55, 1.0, light) * edge);
+                        o = over(o, c * mix(0.10, 1.0, light), disc * mix(0.34, 1.0, light) * rise);
                     }
                 }
                 return o;
@@ -531,11 +627,13 @@ internal class SkyShader(private val density: Float) {
                 else if (kind < 2.5) o = stars(u, edge);
                 else if (kind < 4.5) o = rainOut(u, edge);
                 else if (kind < 5.5) o = fog(u, edge);
-                else if (kind < 6.5) o = snow(u, edge);
+                else if (kind < 6.5) o = snowfall(u, edge);
                 else if (kind < 7.5) o = clouds(u, edge);
                 else o = rainbow(u, edge);
                 if (gale > 0.0) o = leaves(o, u, edge);
-                if (rain > 0.0 || wet > 0.5) o = pane(o, u, edge);
+                if (rain > 0.0 || wet > 0.5 || damp > 0.0) o = pane(o, u, edge);
+                if (snow > 0.0) o = landed(o, u, edge);
+                if (frost > 0.0) o = rime(o, u, edge);
                 o = clamp(o, 0.0, 1.0);
                 return half4(half3(min(o.rgb, float3(o.a))), half(o.a));
             }

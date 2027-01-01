@@ -21,6 +21,7 @@ import android.view.View
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.ColorUtils
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -113,9 +114,10 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
             )
             else -> null
         }
-        val warm = if (sky?.light == Sky.Light.WARM) 0xFFC27A else 0xFFF3C4
+        val sun = sky?.sun
+        val warm = ColorUtils.blendARGB(0xFFF8E6, 0xFFA352, sun?.low ?: 0f) and 0xFFFFFF
         glow.shader = RadialGradient(
-            area.right - area.width() * 0.12f, area.top, area.width() * 0.95f,
+            area.left + area.width() * (sun?.x ?: 0.88f), area.top + area.height() * (sun?.y ?: 0f), area.width() * 0.95f,
             intArrayOf(0x8C000000.toInt() or warm, 0x2E000000 or warm, warm), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP
         )
     }
@@ -152,11 +154,11 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     }
 
     /** Lop nuoc tren mep khung ve cung nhip voi tranh, khong thi man hinh phai ve gap doi so lan. */
-    var companion: View? = null
+    var companions = emptyList<View>()
 
     private val next = Runnable {
         invalidate()
-        companion?.takeIf { it.visibility == VISIBLE }?.invalidate()
+        companions.forEach { if (it.isShown) it.invalidate() }
     }
 
     private var lastDraw = 0L
@@ -186,7 +188,7 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         val time = (SystemClock.uptimeMillis() % 3_600_000) / 1000f
         // Ve vao bitmap (khong co GPU) thi shader khong chay duoc
         if (Build.VERSION.SDK_INT >= 33 && canvas.isHardwareAccelerated && !tooSlow) glass?.let {
-            if (sky.effect == Sky.Effect.NONE && !sky.wet && sky.gale == 0f) return false
+            if (sky.empty) return false
             place(it)
             it.draw(canvas, area, sky, time, skin == null, tint)
             return true
@@ -197,30 +199,36 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         // Mo dan o mep tren va duoi de hat khong hien ra hay bien mat dot ngot
         fun fade(y: Float) = minOf(1f, y * 7, (1 - y) * 7).coerceAtLeast(0f)
         when (sky.effect) {
-            Sky.Effect.NONE, Sky.Effect.CLOUDS -> return false
+            // Khung kinh van con giot nuoc hay suong gia phai ve tiep
+            Sky.Effect.NONE, Sky.Effect.CLOUDS -> return companions.isNotEmpty() && !sky.empty
             Sky.Effect.RAINBOW -> {
                 // Khung det (o tranh, widget) thi tam vong nam duoi chan khung, khong thi ra ca vong tron
                 if (skin == null && h > w) rainbow(canvas, w * 0.3f, h * 0.62f, minOf(w, h * 0.56f))
                 else rainbow(canvas, w * 0.42f, h * 1.18f, minOf(w * 0.66f, h))
-                return false
+                return companions.isNotEmpty()
             }
             Sky.Effect.SUN -> {
-                glow.alpha = (205 + 50 * sin(time * 0.7f)).toInt()
+                // Chi khi co may troi ngang thi nang moi luc dam luc nhat
+                glow.alpha = (225 - 90 * (sky.sun?.cloud ?: 0f) * (0.5f + 0.5f * sin(time * 0.25f))).toInt()
                 canvas.drawRect(area, glow)
+                sky.sun?.takeIf { it.disc && skin == null }?.let {
+                    dot.color = ColorUtils.blendARGB(0xFFFFFFFF.toInt(), 0xFFFFDB9E.toInt(), it.low)
+                    canvas.drawCircle(area.left + w * it.x, area.top + h * it.y, 15 * density, dot)
+                }
             }
-            Sky.Effect.STARS -> repeat(38) {
+            Sky.Effect.STARS -> repeat(if (sky.moon == null) 38 else 38 - (26 * Sky.lit(sky.moon.phase)).toInt()) {
                 val twinkle = 0.55f + 0.45f * sin(time * (0.6f + noise(it, 3)) + it)
                 dot.color = Color.argb((190 * twinkle).toInt(), 255, 248, 220)
                 canvas.drawCircle(area.left + noise(it, 1) * w, area.top + noise(it, 2) * h * 0.42f, (0.7f + noise(it, 4)) * density, dot)
             }
             Sky.Effect.RAIN, Sky.Effect.STORM -> {
-                val count = (if (sky.heavy) 120 else 60) * (h / (400 * density)).coerceIn(0.5f, 2f)
+                val count = (18 + 130 * sky.rain) * (h / (400 * density)).coerceIn(0.5f, 2f)
                 repeat(count.toInt()) {
                     val near = noise(it, 5)
-                    val y = cycle(noise(it, 2) + time * (0.9f + near * 0.7f) * 400 * density / h)
+                    val y = cycle(noise(it, 2) + time * (0.9f + near * 0.7f) * (0.55f + 0.6f * sky.rain) * 400 * density / h)
                     val x = area.left + cycle(noise(it, 1) - y * 0.06f) * w
                     val top = area.top + y * h
-                    val length = (9 + 13 * near) * density
+                    val length = (4 + 20 * sky.rain * (0.5f + near)) * density
                     stroke.strokeWidth = (0.7f + 0.8f * near) * density
                     stroke.color = Color.argb(((60 + 90 * near) * fade(y)).toInt(), 222, 238, 250)
                     canvas.drawLine(x, top, x - length * 0.14f, top + length, stroke)
@@ -234,12 +242,12 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
                     canvas.restore()
                 }
             }
-            Sky.Effect.SNOW -> repeat(56) {
+            Sky.Effect.SNOW -> repeat((16 + 110 * sky.snow).toInt()) {
                 val near = noise(it, 5)
                 val y = cycle(noise(it, 2) + time * (0.05f + near * 0.05f))
                 val x = noise(it, 1) * w + sin(time * 0.8f + it) * 10 * density
                 dot.color = Color.argb((210 * fade(y)).toInt(), 255, 255, 255)
-                canvas.drawCircle(area.left + x, area.top + y * h, (1.2f + 1.8f * near) * density, dot)
+                canvas.drawCircle(area.left + x, area.top + y * h, (1.1f + (1.2f + 1.4f * sky.snow) * near) * density, dot)
             }
             Sky.Effect.FOG -> repeat(4) {
                 val radius = w * (0.55f + 0.2f * noise(it, 3))
@@ -253,7 +261,27 @@ class ArtView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
                 canvas.restore()
             }
         }
+        sky.moon?.let { if (skin == null) moon(canvas, it) }
         return true
+    }
+
+    /** Trang cho may khong chay duoc shader: dia toi roi phan sang theo pha. */
+    private fun moon(canvas: Canvas, moon: Sky.Moon) {
+        val r = 24 * density
+        val x = area.left + area.width() * moon.x
+        val y = area.top + area.height() * moon.y
+        dot.color = Color.argb((60 * Sky.lit(moon.phase)).toInt(), 220, 230, 255)
+        canvas.drawCircle(x, y, r * 1.6f, dot)
+        dot.color = 0x30202838
+        canvas.drawCircle(x, y, r, dot)
+        // Nua dia sang cong hoac tru nua elip o duong ranh sang toi
+        val bulge = cos(moon.phase * 2 * PI.toFloat()) * r
+        val right = moon.phase < 0.5f
+        val lit = Path().apply { addArc(x - r, y - r, x + r, y + r, if (right) -90f else 90f, 180f) }
+        val oval = Path().apply { addOval(x - abs(bulge), y - r, x + abs(bulge), y + r, Path.Direction.CW) }
+        lit.op(oval, if (bulge > 0) Path.Op.DIFFERENCE else Path.Op.UNION)
+        dot.color = 0xFFF5F0E0.toInt()
+        canvas.drawPath(lit, dot)
     }
 
     /** Dat canh phia sau kinh trung khop voi hinh dang thay. */

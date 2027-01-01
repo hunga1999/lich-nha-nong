@@ -37,7 +37,7 @@ Test là JUnit 4 chạy trên JVM, không có Robolectric, nên chỉ thử đư
 
 **Luồng thời tiết.** `fetch()` lưu nguyên JSON của Open-Meteo; `cached()`/`latest()` mỗi lần đọc lại phân tích theo giờ hiện tại. Nhờ vậy các giờ đã qua tự rơi ra, và sau 3 tiếng thì số đo "hiện tại" được thay bằng dự báo của giờ này (`isForecast`). Trường mới thêm phải đọc kiểu có thể thiếu, vì dữ liệu do bản cũ lưu không có. `cached()` trả về null khi dự báo đã hết hạn; `latest()` vẫn trả về để giao diện báo cho người dùng. `fetch()` chỉ dành cho nơi đang xem; các nơi đã lưu đi qua `preview()`, không được ghi đè lên dữ liệu kia.
 
-**Chạy nền.** `WeatherWorker` (định kỳ, cộng thêm lần chạy ngay `NOW`) tải dữ liệu, vẽ lại widget và gọi `Notifier.run`. `NotifyAlarm` reo đúng giờ người dùng chọn để lời nhắc ngày vẫn chạy khi mất mạng, rồi gọi cập nhật. `BootReceiver` đặt lại lịch cho cả hai. `Notifier.run` có thể được gọi từ bất kỳ chỗ nào trong số đó: hàm này có khóa đồng bộ và tránh gửi trùng nhờ prefs `notify`.
+**Chạy nền.** `WeatherWorker` (định kỳ, cộng thêm lần chạy ngay `NOW`) tải dữ liệu, vẽ lại widget và gọi `Notifier.run`. `NotifyAlarm` reo đúng giờ người dùng chọn để lời nhắc ngày vẫn chạy khi mất mạng, rồi gọi cập nhật. `BootReceiver` đặt lại lịch cho cả hai. Mỗi ý là một thông báo ngắn riêng (`Notifier.morningNotes`, `reminderNotes`), chỉ tin đầu có chuông. `Notifier.run` có thể được gọi từ bất kỳ chỗ nào trong số đó: hàm này có khóa đồng bộ và tránh gửi trùng nhờ prefs `notify`.
 
 **Widget.** Gồm `WeatherWidget`, `CalendarWidget`, `TearWidget` (lịch bloc xé từng tờ) và ba kiểu nhỏ trong `TearMiniWidget.kt`.
 - Đổi dữ liệu hoặc giao diện xong thì gọi `WeatherWidget.updateAll` và `CalendarWidget.updateAll`; hàm sau vẽ lại luôn mọi widget lịch bloc.
@@ -58,11 +58,16 @@ Test là JUnit 4 chạy trên JVM, không có Robolectric, nên chỉ thử đư
 **Hiệu ứng trời** (tab thời tiết). `Sky` là phần tính toán thuần: chọn hiệu ứng theo mã trời, sức mưa, sức gió, pha trăng, lúc sét đánh.
 - `ArtView` có hai đường vẽ: `SkyShader` (AGSL, Android 13+ và máy hơn 3 GB RAM) và nét vẽ Canvas đơn giản cho máy còn lại. GPU không theo kịp thì `ArtView` tự đổi sang đường đơn giản. Sửa hiệu ứng phải xem cả hai đường.
 - Thứ tự `Sky.Effect` là số hiệu ứng (`kind`) trong shader, không được đảo.
-- `RimView` vẽ nước trên mép các khung của ba kiểu không có `Skin`; nó không tự hẹn giờ mà vẽ theo nhịp của `ArtView`.
+- Hiệu ứng chạy ở cả ba tab: kiểu không có `Skin` dùng một `skyArt` nằm sau cả ba trang; kiểu có `Skin` dùng tranh đầu trang của từng tab, riêng tab cài đặt dùng `skyArt`.
+- Kính trong và kính mờ để lọt hiệu ứng phía sau khi `Glass.open` bật: giữa tấm kính vẽ bán trong suốt, mép vẫn đặc để bẻ cong cảnh.
+- `RimView` vẽ nước, tuyết đọng, sương giá, hơi nồm và ánh phản chiếu trên các khung của ba kiểu không có `Skin`; nó không tự hẹn giờ mà vẽ theo nhịp của `ArtView`. Chuyển động do `RimPhysics` (Kotlin thuần, có test) tính; mức nhẹ hay mạnh chỉnh ở `RimPhysics.Level`.
+- `Tilt` đọc cảm biến gia tốc khi app đang mở để nước chảy và ánh sáng theo độ nghiêng của máy.
+- Nồm suy từ nhiệt độ, độ ẩm và tháng (`Sky.damp`), vì Open-Meteo không có.
 - `SkyWidget` vẽ một khung hình đứng yên của cùng hiệu ứng lên nền `WeatherWidget`, cũng có hai đường vẽ; dông thì chọn đúng lúc có tia sét.
 - Bản máy tính và bản web lấy shader từ `SkyShader.kt` bằng script `tools/sinh-du-lieu.mjs` của bản máy tính. Sửa shader xong phải chạy lại script đó; script thay theo chuỗi trong `main` nên đổi tên hàm hay điều kiện ở đó thì sửa cả script.
 - Open-Meteo không có mã bão nên bão suy từ sức gió (`Sky.gale`). Cầu vồng chỉ hiện khi vừa tạnh mưa (`Weather.justRained`), có nắng và mặt trời còn thấp.
-- Trăng chỉ vẽ khi nền là màu trơn, vì tranh đêm thường đã có trăng.
+- Mặt trời (`Sky.Sun`) và trăng (`Sky.Moon`) đi từ trái sang phải theo giờ mọc, lặn; `MainActivity.skyTick` tính lại mỗi phút khi app đang mở. Ngày hay đêm trong app lấy theo `Sky.isDay`. Chùm tia nắng chỉ có khi trời có mây.
+- Đĩa mặt trời và trăng chỉ vẽ khi nền là màu trơn, vì tranh đêm thường đã có trăng.
 - Thử các loại trời: `assembleThu` ra app riêng "Thử thời tiết" (`com.example.thoitiet.thu`, mã ở `app/src/thu`), có nút "Thử trời" để chọn cảnh. `MockApi` trả JSON dạng Open-Meteo qua móc `Testing` trong `WeatherRepository.download`; app chính không bao giờ đặt `Testing`. Lời nhắc và giờ trên màn hình vẫn theo giờ thật.
 
 **Lời nhắc.** `Advice.today` chọn câu theo dự báo và theo buổi (`NiceDays.slot`: sáng, trưa, chiều, tối). Số cao nhất, thấp nhất là của cả ngày, nên câu nóng, lạnh sau buổi sáng còn phải xét nhiệt độ hiện tại.

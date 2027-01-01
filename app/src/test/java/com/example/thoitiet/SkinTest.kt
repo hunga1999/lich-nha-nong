@@ -125,4 +125,64 @@ class SkinTest {
         val bright = flashes.count { it > 0.25f } / 36000f
         assertTrue("$bright", bright in 0.01f..0.08f)
     }
+
+    @Test
+    fun snowFrostAndDampHaveLevels() {
+        val snow = listOf(71, 73, 75).map { Sky.of(it, true, 10).snow }
+        assertTrue(snow[0] < snow[1] && snow[1] < snow[2])
+        assertTrue(Sky.of(99, true, 10).hail && !Sky.of(95, true, 10).hail)
+        assertEquals(0f, Sky.frost(20), 0f)
+        assertTrue(Sky.frost(10) < Sky.frost(3) && Sky.frost(-5) == 1f)
+        // Nom: dau nam, am gan bao hoa; mua he cung am nhung khong phai nom
+        assertTrue(Sky.damp(21, 97, 3) > 0.8f)
+        assertEquals(0f, Sky.damp(21, 97, 7), 0f)
+        assertEquals(0f, Sky.damp(21, 70, 3), 0f)
+    }
+
+    @Test
+    fun sunMovesAcrossAndReddensNearTheHorizon() {
+        fun sun(now: String) = Sky.Sun(Sky.sunPath(now, "05:40", "17:50"), 0f, true)
+        val (dawn, noon, dusk) = listOf(sun("6:10"), sun("11:45"), sun("17:20"))
+        assertTrue(dawn.x < noon.x && noon.x < dusk.x)
+        assertTrue(noon.y < dawn.y && noon.y < dusk.y)
+        assertTrue(noon.low == 0f && dawn.low > 0.9f && dusk.low > 0.9f)
+        assertEquals(0.5f, Sky.sunPath("12:00", null, null), 0.01f)
+        assertEquals(1f, Sky.sunPath("23:00", "--:--", "--:--"), 0f)
+    }
+
+    @Test
+    fun moonKeepsMovingThroughMidnight() {
+        val before = Sky.moon(15, 23.98f)!!
+        val after = Sky.moon(16, 0.02f)!!
+        assertTrue(after.path > before.path && after.path - before.path < 0.02f)
+        assertTrue(Sky.moon(15, 20f)!!.x < before.x)
+    }
+
+    @Test
+    fun dayTurnsIntoNightAtSunset() {
+        val day = Day("2027-01-01", 15, 25, 0, 0, 25, 5, 3, "06:30", "17:25", emptyList())
+        val weather = Weather("x", 0, 20, 20, 60, 5, 0, true, listOf(Hour("17:00", 20, 0, true, 0)), listOf(day))
+        fun at(hour: Int, minute: Int) = java.util.GregorianCalendar(2027, 0, 1, hour, minute)
+        assertTrue(Sky.isDay(weather, at(17, 24)) && !Sky.isDay(weather, at(17, 25)) && !Sky.isDay(weather, at(6, 0)))
+        // Ban luu cu khong co gio moc, lan thi giu theo du lieu
+        assertTrue(Sky.isDay(weather.copy(days = listOf(day.copy(sunset = "--:--"))), at(23, 0)))
+    }
+
+    @Test
+    fun hourCurveIsSmoothAndStaysCloseToTheForecast() {
+        // Duong thang giu nguyen do doc, va diem dau cuoi khong bi lech
+        HourCurve.slopes(floatArrayOf(1f, 3f, 5f, 7f)).forEach { assertEquals(2f, it, 0.001f) }
+        val real = listOf(20f, 20.4f, 21.9f, 22.1f, 24f, 23.8f)
+        val smooth = HourCurve.smooth(real)
+        assertEquals(20f, smooth.first(), 0f)
+        assertEquals(23.8f, smooth.last(), 0f)
+        real.indices.forEach { assertEquals(real[it], smooth[it], 0.6f) }
+        // Do cong hai ben moi diem bang nhau thi moi khong thay cho noi
+        val m = HourCurve.slopes(smooth)
+        for (i in 1 until smooth.lastIndex) {
+            val before = -6 * (smooth[i] - smooth[i - 1]) + 2 * m[i - 1] + 4 * m[i]
+            val after = 6 * (smooth[i + 1] - smooth[i]) - 4 * m[i] - 2 * m[i + 1]
+            assertEquals(before, after, 0.001f)
+        }
+    }
 }

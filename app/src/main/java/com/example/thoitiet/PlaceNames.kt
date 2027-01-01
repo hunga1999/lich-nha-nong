@@ -24,6 +24,33 @@ object PlaceNames {
 
     fun accented(name: String) = provinces[key(name)] ?: name
 
+    /** Mot ket qua cua dich vu dia chi; [line] la ca dong dia chi, [road] la ten duong. */
+    class Spot(
+        val subLocality: String?, val locality: String?, val district: String?, val province: String?,
+        val road: String? = null, val line: String? = null,
+    )
+
+    private val commune = Regex("^(xã|phường|thị trấn|đặc khu) .+|.+ (ward|commune|township)$", RegexOption.IGNORE_CASE)
+
+    /**
+     * Ten ngan nhat co ca xa, phuong. Moi hang may dat ten xa vao mot o khac nhau, co may chi ghi trong dong dia chi
+     * hoac o ket qua thu hai, nen phai tim het roi moi lui ve huyen va tinh.
+     */
+    fun of(spots: List<Spot>): List<String> {
+        val province = spots.firstNotNullOfOrNull { it.province?.takeIf(String::isNotBlank) }
+        fun tidy(name: String) = Normalizer.normalize(name.trim(), Normalizer.Form.NFC)
+        val small = spots.asSequence().flatMap { sequenceOf(it.subLocality, it.locality, it.district) }
+            .filterNotNull().map(::tidy).firstOrNull(commune::matches)
+            // Pho Xa Dan o Ha Noi cung bat dau bang chu "Xa"
+            ?: spots.asSequence().flatMap { spot -> spot.line.orEmpty().split(',').map(::tidy).filter { it != spot.road?.let(::tidy) && it != "Xã Đàn" } }
+                .firstOrNull(commune::matches)
+        val near = small ?: spots.firstNotNullOfOrNull { spot ->
+            listOf(spot.district, spot.locality, spot.subLocality)
+                .firstOrNull { !it.isNullOrBlank() && (province == null || key(it) != key(province)) }
+        }
+        return listOfNotNull(near, province).map { accented(it) }.distinct()
+    }
+
     /** Ghep cac phan cua ten, them dau cho tinh va bo phan lap lai. */
     fun join(parts: List<String?>) =
         parts.filterNotNull().filter { it.isNotBlank() }.distinctBy { key(it) }.joinToString(", ") { accented(it) }

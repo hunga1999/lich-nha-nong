@@ -12,15 +12,19 @@ import java.util.TimeZone
 internal class Scene(
     val name: String, val code: Int, val temp: Int, val wind: Int = 8, val gust: Int = wind * 3 / 2,
     val rain: Int = 0, val hour: Int = 10, val wet: Boolean = false, val lunarDay: Int? = null,
-    val error: String? = null, val real: Boolean = false,
+    val humidity: Int = if (rain > 0) 92 else 65, val month: Int? = null, val error: String? = null, val real: Boolean = false,
+    val fast: Boolean = false,
 )
 
 /** Tra ve JSON dung dang Open-Meteo, de app doc va ve nhu du lieu that. */
 internal object MockApi {
     val SCENES = listOf(
+        Scene("Một ngày trôi nhanh", 0, 26, lunarDay = 15, fast = true),
         Scene("Nắng đẹp", 0, 28),
         Scene("Nắng gắt 39°", 0, 39),
-        Scene("Nắng chiều", 1, 30, hour = 17),
+        Scene("Nắng sớm", 0, 25, hour = 7),
+        Scene("Nắng chiều", 0, 30, hour = 17),
+        Scene("Nắng xuyên mây", 2, 29, hour = 15),
         Scene("Ít mây", 2, 27),
         Scene("Nhiều mây", 3, 24),
         Scene("Vừa tạnh mưa, có cầu vồng", 1, 26, hour = 16, wet = true),
@@ -35,9 +39,13 @@ internal object MockApi {
         Scene("Bão cấp 12", 82, 24, wind = 125, gust = 165, rain = 100),
         Scene("Sương mù", 45, 17, wind = 3),
         Scene("Tuyết nhẹ", 71, 0, rain = 60),
+        Scene("Tuyết vừa", 73, -1, wind = 10, rain = 75),
         Scene("Tuyết dày", 75, -3, wind = 18, rain = 90),
         Scene("Rét đậm 8°", 3, 8, wind = 16),
+        Scene("Băng giá -4°", 0, -4, wind = 6),
+        Scene("Trời nồm", 3, 21, wind = 3, humidity = 98, month = 3),
         Scene("Trăng khuyết (bấm Ban đêm)", 0, 22, lunarDay = 5),
+        Scene("Trăng bán nguyệt (bấm Ban đêm)", 0, 22, lunarDay = 8),
         Scene("Trăng rằm (bấm Ban đêm)", 0, 22, lunarDay = 15),
         Scene("Mất mạng", 0, 0, error = "Mat mang (gia lap)"),
         Scene("Máy chủ lỗi 500", 0, 0, error = "HTTP 500"),
@@ -49,8 +57,10 @@ internal object MockApi {
 
     fun use(scene: Scene, night: Boolean) {
         val fake = !scene.real && scene.error == null
-        Testing.hour = if (!fake) null else if (night) NIGHT_HOUR else scene.hour
+        Testing.hour = if (!fake || scene.fast) null else if (night) NIGHT_HOUR else scene.hour
+        Testing.fast = if (scene.fast) System.currentTimeMillis() else null
         Testing.lunarDay = scene.lunarDay
+        Testing.month = scene.month
         Testing.api = if (scene.real) null else { url -> answer(url, scene, night) }
     }
 
@@ -62,6 +72,8 @@ internal object MockApi {
             else -> null // tim dia danh thi goi that
         }
     }
+
+    private fun warmth(hour: Int) = if (hour in 5..14) -Math.cos(Math.PI * (hour - 5) / 9) else Math.cos(Math.PI * ((hour + 10) % 24) / 15)
 
     fun forecast(scene: Scene, night: Boolean): String {
         val now = Calendar.getInstance()
@@ -79,10 +91,14 @@ internal object MockApi {
         }
         val hours = JSONObject()
             .put("time", hourly { "%sT%02d:00".format(Locale.US, dates[it / 24], it % 24) })
-            .put("temperature_2m", hourly { scene.temp - if (it == thisHour || it % 24 in 6..18) 0 else 3 })
+            // Lanh nhat luc 5 gio, nong nhat luc 14 gio; gio nay dung bang nhiet do cua canh
+            .put("temperature_2m", hourly { scene.temp + Math.round(40 * (warmth(it % 24) - warmth(thisHour))) / 10.0 })
             .put("weather_code", hourly { code(it) })
             .put("is_day", hourly { if (if (it == thisHour) !night else it % 24 in 6..17) 1 else 0 })
-            .put("precipitation_probability", hourly { if (it < thisHour + 6) scene.rain else if (Sky.isWet(code(it))) 70 else 10 })
+            .put("precipitation_probability", hourly {
+                val base = if (it < thisHour + 9) scene.rain else if (Sky.isWet(code(it))) 70 else 10
+                (base - (it * 7 % 5) * base / 20 - maxOf(0, minOf(it - thisHour, thisHour + 9 - it)) * base / 30).coerceIn(0, 100)
+            })
             .put("relative_humidity_2m", hourly { 75 })
             .put("apparent_temperature", hourly { scene.temp + 1 })
             .put("wind_speed_10m", hourly { scene.wind })
@@ -99,7 +115,7 @@ internal object MockApi {
             .put("sunset", daily { "${dates[it]}T17:50" })
         val current = JSONObject()
             .put("temperature_2m", scene.temp).put("apparent_temperature", scene.temp + 1)
-            .put("relative_humidity_2m", if (scene.rain > 0) 92 else 65)
+            .put("relative_humidity_2m", scene.humidity)
             .put("is_day", if (night) 0 else 1).put("weather_code", scene.code)
             .put("wind_speed_10m", scene.wind).put("wind_gusts_10m", scene.gust)
         return JSONObject()

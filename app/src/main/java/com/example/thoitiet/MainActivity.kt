@@ -6,6 +6,7 @@ import android.text.Spanned
 import android.text.SpannableStringBuilder
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.createBitmap
 import android.view.Gravity
 import android.graphics.Shader
 import android.graphics.LinearGradient
@@ -104,6 +105,7 @@ class MainActivity : ComponentActivity() {
 
     /** Ke ca du lieu da het han, de man hinh noi ro. */
     private fun shownWeather() = place.let { if (it == null) repository.latest() else repository.cachedPreview(it) }
+        ?.let { it.copy(isDay = Sky.isDay(it)) }
 
     private val locationRequest =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -452,6 +454,31 @@ class MainActivity : ComponentActivity() {
         setClockFormat()
         showLunar()
         render()
+        findViewById<View>(R.id.root).postDelayed(skyTick, Testing.tick)
+    }
+
+    override fun onPause() {
+        findViewById<View>(R.id.root).removeCallbacks(skyTick)
+        super.onPause()
+    }
+
+    /** Mat troi, mat trang nhich dan theo gio khi man hinh dang mo. */
+    private val skyTick = object : Runnable {
+        override fun run() {
+            shownWeather()?.let { if (it.isDay == shownDay) showArt(it) else render() }
+            findViewById<View>(R.id.root).postDelayed(this, Testing.tick)
+        }
+    }
+    private var shownDay = true
+
+    override fun onStart() {
+        super.onStart()
+        if (!Glass.weak(this)) Tilt.start(this)
+    }
+
+    override fun onStop() {
+        Tilt.stop(this)
+        super.onStop()
     }
 
     private fun prepareCalendar() {
@@ -797,6 +824,12 @@ class MainActivity : ComponentActivity() {
             all.forEach { it.second.visibility = if (it.second === shown) View.VISIBLE else View.INVISIBLE }
         }
         all.forEachIndexed { i, (button, _) -> button.isSelected = i == index }
+        if (skin != null) findViewById<View>(R.id.skyArt).run {
+            animate().cancel()
+            if (index == SETTINGS) visibility = View.VISIBLE
+            animate().alpha(if (index == SETTINGS) 1f else 0f).setDuration(if (before < 0) 0 else 300)
+                .withEndAction { if (index != SETTINGS) visibility = View.INVISIBLE }.start()
+        }
         highlightTabs()
         updateStatusStrip()
         // Lich duoc ve san tu truoc, luc bam chuyen tab khong phai dung lai
@@ -982,29 +1015,36 @@ class MainActivity : ComponentActivity() {
     /** Phan troi cua tranh dang hien co sang khong, de chon mau gio va pin tren thanh trang thai. */
     private var artIsBright = true
 
-    /** Dat tranh va hieu ung mua nang cho dau trang thoi tiet va lich. */
+    // Hinh nen dem thuong da co trang san
+    private fun skyOf(weather: Weather?) = weather?.let {
+        Sky.now(it, if (skin == null && Wallpaper.effective(this) == Wallpaper.AUTO) Testing.lunarDay ?: LunarCalendar.today().day else 0)
+    }
+
+    /** Dat tranh va hieu ung troi cho ca ba tab. */
     private fun showArt(weather: Weather?) {
         val code = weather?.code ?: 0
         val isDay = weather?.isDay ?: (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 6..17)
-        // Hinh nen dem thuong da co trang san
-        val effect = weather?.let { Sky.now(it, if (skin == null && Glass.picture == null) Testing.lunarDay ?: LunarCalendar.today().day else 0) }
+        val effect = skyOf(weather)
         val sky = effect ?: Sky.of(code, isDay, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
         val skin = skin
+        val skyArt = findViewById<ArtView>(R.id.skyArt)
         if (skin == null) {
-            findViewById<ArtView>(R.id.weatherArt).show(null, null, 0f, false, effect, Glass.picture?.sharp ?: plainBackground(code, isDay))
-            findViewById<ArtView>(R.id.weatherArt).companion = findViewById(R.id.weatherRim)
-            findViewById<RimView>(R.id.weatherRim).show(effect, cards(findViewById(R.id.weatherPage)))
+            skyArt.show(null, null, 0f, false, effect, Glass.picture?.sharp ?: plainBackground(code, isDay))
+            val rims = listOf(R.id.weatherRim to R.id.weatherPage, R.id.calendarRim to R.id.calendarPage, R.id.settingsRim to R.id.settingsPage)
+            skyArt.companions = rims.map { (rim, page) -> findViewById<RimView>(rim).also { it.show(effect, cards(findViewById(page))) } }
             return
         }
+        // Kieu nen dac: hai tab kia co tranh rieng, tab cai dat thi troi chay tren nen giay
+        skyArt.show(null, null, 0f, false, effect, paper ?: createBitmap(8, 8).apply { eraseColor(skin.background) }.also { paper = it })
         val art = Wallpaper.art(this, Wallpaper.artKey(this, code, isDay))
             ?: Wallpaper.art(this, "halong") ?: return // anh cua nguoi dung bi mat hoac hong
         findViewById<ArtView>(R.id.weatherArt).show(skin, art.bitmap, art.anchor, art.relight, effect)
-        // Trang lich chi doi anh sang, khong mua gio de de doc
-        findViewById<ArtView>(R.id.calendarArt).show(skin, art.bitmap, art.anchor, art.relight, sky.copy(effect = Sky.Effect.NONE))
+        findViewById<ArtView>(R.id.calendarArt).show(skin, art.bitmap, art.anchor, art.relight, effect ?: sky.copy(effect = Sky.Effect.NONE))
         artIsBright = art.topLight > 0.35f && !(art.relight && sky.light == Sky.Light.NIGHT)
         updateStatusStrip()
     }
 
+    private var paper: Bitmap? = null
     private var plain: Pair<Int, Bitmap>? = null
 
     /** Nen mau theo thoi tiet duoi dang anh nho, de giot nuoc tren kinh be cong duoc. */
@@ -1016,7 +1056,7 @@ class MainActivity : ComponentActivity() {
 
     /** Cac khung thong tin trong [view], de nuoc mua dong o mep khung. */
     private fun cards(view: View): List<View> = when {
-        view.tag == "card" || view.tag == "bare" || view.tag == "tip" -> listOf(view)
+        view.tag in CARDS -> listOf(view)
         view is ViewGroup -> (0 until view.childCount).flatMap { cards(view.getChildAt(it)) }
         else -> emptyList()
     }
@@ -1247,7 +1287,7 @@ class MainActivity : ComponentActivity() {
             when (effect) {
                 0 -> view.setShadowLayer(0f, 0f, 0f, 0)
                 2 -> view.setShadowLayer(GLOW * density, 0f, 0f, color)
-                else -> view.setShadowLayer(4 * density, 0f, density, Color.argb(150, 0, 0, 0))
+                else -> view.setShadowLayer(5 * density, 0f, density, Color.argb(if (color == Color.WHITE) 225 else 150, 0, 0, 0))
             }
             leaveRoom(view, if (effect == 2) (GLOW * density).toInt() else 0)
             view.invalidate()
@@ -1299,6 +1339,7 @@ class MainActivity : ComponentActivity() {
         val root = findViewById<ViewGroup>(R.id.root)
         tintSwitches(Wallpaper.textColor(this))
         val weather = shownWeather()
+        Glass.open = skyOf(weather)?.empty == false
         Glass.backdrop(root, weather?.code ?: 0, weather?.isDay ?: true, style)
         applyCards(root, style)
     }
@@ -1317,7 +1358,7 @@ class MainActivity : ComponentActivity() {
             "card" -> if (view.id == R.id.tabBar && skin != null) view.setBackgroundColor(skin.bar) else card()
             "bare" -> if (skin == null) card()
             "tip" -> if (skin == null) card() else fixed(view as TextView, skin.box(this, skin.tip), skin.onTip)
-            "accent" -> if (skin == null) fixed(view as TextView, getDrawable(R.drawable.bg_button), 0xFF1D2A4D.toInt())
+            "accent" -> if (skin == null) Glass.pill(view, style)
                 else fixed(view as TextView, skin.box(this, skin.accent), skin.onAccent)
         }
         if (view is ViewGroup) (0 until view.childCount).forEach { applyCards(view.getChildAt(it), style, liquid) }
@@ -1494,10 +1535,12 @@ class MainActivity : ComponentActivity() {
         arrangeHeader()
         val weather = shownWeather()
         showState(weather)
+        Glass.open = skyOf(weather)?.empty == false
         // Nen phai doi truoc vi hieu ung lay canh tu nen
         if (weather != null) Glass.backdrop(findViewById(R.id.root), weather.code, weather.isDay, repository.style)
         showArt(weather)
         if (weather == null) return
+        shownDay = weather.isDay
         findViewById<TextView>(R.id.place).text = "${weather.place} ▾"
         findViewById<ImageView>(R.id.icon).apply {
             setImageResource(WeatherCodes.icon(weather.code, weather.isDay, skin?.light == true))
@@ -1574,6 +1617,7 @@ class MainActivity : ComponentActivity() {
         private const val SETTINGS = 2
         private const val MAX_WIDTH = 600
         private const val KEY_PLACE = "place"
+        private val CARDS = setOf("card", "bare", "tip", "accent")
         private const val KEY_STARTED = "started"
         private const val KEY_PENDING = "pendingBackground"
         private const val CUSTOM = 5

@@ -37,6 +37,9 @@ object Glass {
     var picture: Wallpaper.Picture? = null
         private set
 
+    /** Phia sau dang co mua, tuyet, nang...: giua tam kinh phai trong de nhin thay. */
+    var open = false
+
     private var lowMemory: Boolean? = null
 
     /** May yeu (Android Go hoac tu 3 GB RAM tro xuong) khong ve noi shader tren tung tam. */
@@ -241,6 +244,7 @@ class GlassDrawable(
         shader.setFloatUniform("density", density)
         shader.setFloatUniform("glass", if (kind == Glass.Kind.BACKDROP) 0f else 1f)
         shader.setFloatUniform("frost", if (kind == Glass.Kind.FROST) 1f else 0f)
+        shader.setFloatUniform("open", if (Glass.open) 1f else 0f)
         shader.setFloatUniform("raised", if (raised) 1f else 0f)
         for (index in COLORS.indices) shader.setColorUniform(COLORS[index], palette[index])
         val picture = Glass.picture
@@ -300,6 +304,7 @@ class GlassDrawable(
             uniform float glass;
             uniform float frost;
             uniform float raised;
+            uniform float open;
             uniform float usePhoto;
             uniform shader photo;
             uniform shader blurred;
@@ -353,7 +358,7 @@ class GlassDrawable(
                 float edge = clamp(1.0 + d / bevel, 0.0, 1.0);
                 // Be cong manh dan ve phia mep nhu mot thau kinh day
                 float bend = edge * edge * edge * bevel * mix(1.3, 1.05, frost);
-                float2 at = origin + half_ + from * 0.95;
+                float2 at = origin + half_ + from * mix(0.95, 1.0, open);
                 float soft = mix(30.0, 80.0, frost) * density;
                 float2 shift = n * bend;
                 // Kinh trong chi nhoe nhe o giua cho chu de doc, sat mep trong han de thay ro doan be cong;
@@ -385,7 +390,9 @@ class GlassDrawable(
                 c += half3(half(pow(edge, 4.0) * 0.16 * max(facing, 0.0)));
                 // Bong do ben trong phia doi dien tao do day
                 c *= half(1.0 - 0.16 * edge * edge * max(-facing, 0.0));
-                return half4(clamp(c, half3(0.0), half3(1.0)), 1.0);
+                // Mep van dac de be cong canh, con giua de lot hieu ung troi dang chay phia sau
+                float a = 1.0 - open * middle * mix(0.66, 0.46, frost);
+                return half4(clamp(c, half3(0.0), half3(1.0)) * half(a), half(a));
             }
         """
     }

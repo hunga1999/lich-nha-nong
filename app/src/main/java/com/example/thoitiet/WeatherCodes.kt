@@ -12,7 +12,9 @@ object WeatherCodes {
         61, 66, 80 -> "Mưa nhỏ"
         63, 81 -> "Mưa vừa"
         65, 67, 82 -> "Mưa to"
-        71, 73, 75, 77, 85, 86 -> "Tuyết rơi"
+        71, 85 -> "Tuyết nhẹ"
+        73, 77 -> "Tuyết rơi"
+        75, 86 -> "Tuyết dày"
         95, 96, 99 -> "Dông sét"
         else -> "Không rõ"
     }

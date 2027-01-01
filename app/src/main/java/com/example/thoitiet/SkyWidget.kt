@@ -30,9 +30,9 @@ import androidx.core.graphics.drawable.toBitmap
 internal object SkyWidget {
     /** Ghep hieu ung len nen; [picture] null thi nen la [background]. Tra ve null neu troi khong co gi de ve. */
     fun picture(context: Context, sky: Sky, picture: Bitmap?, background: Int, widthDp: Int, heightDp: Int, seed: Long): Bitmap? {
-        if (sky.effect == Sky.Effect.NONE && !sky.wet && sky.gale == 0f) return null
+        if (sky.empty) return null
         // Chu tren widget nho nen giot thua hon trong app cho de doc
-        val fewer = sky.copy(rain = sky.rain * 0.6f)
+        val fewer = sky.copy(rain = sky.rain * 0.75f)
         // Du net cho giot nuoc ma anh gui sang launcher van nhe
         val scale = minOf(2f, 720f / widthDp, 720f / heightDp)
         val width = (widthDp * scale).toInt().coerceAtLeast(1)

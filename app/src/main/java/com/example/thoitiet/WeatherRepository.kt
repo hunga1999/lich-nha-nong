@@ -18,7 +18,11 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-data class Hour(val time: String, val temp: Int, val code: Int, val isDay: Boolean, val rain: Int)
+data class Hour(
+    val time: String, val temp: Int, val code: Int, val isDay: Boolean, val rain: Int,
+    /** Nhiet do chua lam tron, de ve duong bieu do khong bi gay bac. */
+    val exact: Float = temp.toFloat(),
+)
 data class Day(
     val date: String, val min: Int, val max: Int, val code: Int, val rain: Int,
     val feelsMax: Int, val wind: Int, val uv: Int, val sunrise: String, val sunset: String,
@@ -302,16 +306,17 @@ class WeatherRepository(private val context: Context) {
     @Suppress("DEPRECATION")
     private fun placeName(lat: Double, lon: Double): String {
         // Dich vu tra ten thinh thoang loi o lan goi dau, thu them mot lan
-        var address: Address? = null
+        var found: List<Address>? = null
         for (attempt in 1..2) {
-            address = runCatching {
-                Geocoder(context, Locale("vi", "VN")).getFromLocation(lat, lon, 1)?.firstOrNull()
+            found = runCatching {
+                Geocoder(context, Locale("vi", "VN")).getFromLocation(lat, lon, 5)?.takeIf { it.isNotEmpty() }
             }.onFailure { Log.w("ThoiTiet", "Khong tra duoc ten dia diem", it) }.getOrNull()
-            if (address != null || attempt == 2) break
+            if (found != null || attempt == 2) break
             Thread.sleep(1500)
         }
-        val district = address?.subAdminArea ?: address?.locality ?: address?.subLocality
-        val parts = listOfNotNull(district, address?.adminArea).map { PlaceNames.accented(it) }.distinct()
+        val parts = PlaceNames.of(found.orEmpty().map {
+            PlaceNames.Spot(it.subLocality, it.locality, it.subAdminArea, it.adminArea, it.thoroughfare, it.getAddressLine(0))
+        })
         if (parts.isNotEmpty()) return parts.joinToString(", ")
 
         // Khong tra duoc: neu van o gan cho cu (khoang 1 km) thi giu ten cu
@@ -344,6 +349,7 @@ class WeatherRepository(private val context: Context) {
                     code = hourly.getJSONArray("weather_code").getInt(it),
                     isDay = hourly.getJSONArray("is_day").getInt(it) == 1,
                     rain = hourly.getJSONArray("precipitation_probability").optInt(it),
+                    exact = hourly.getJSONArray("temperature_2m").getDouble(it).toFloat(),
                 )
             }
         val first = allHours.indexOfFirst { it.first.substring(0, 13) >= thisHour }
